@@ -17,6 +17,7 @@ type JobRow = {
   title: string;
   details: string;
   priority: JobPriority;
+  sort_order: number;
   assignee: string | null;
   done: boolean;
   completed_by: string | null;
@@ -51,9 +52,11 @@ async function readLiveEvents() {
       ORDER BY created_at DESC, id DESC
     `,
     sql`
-      SELECT id, event_id, title, details, priority, assignee, done, completed_by, created_at
+      SELECT id, event_id, title, details, priority, sort_order, assignee, done, completed_by, created_at
       FROM jobs
       ORDER BY
+        event_id ASC,
+        sort_order ASC,
         done ASC,
         CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
         created_at ASC,
@@ -98,6 +101,75 @@ export async function GET() {
     console.error("Failed to read PM live events", error);
     return Response.json(
       { error: "We couldn’t load the live events. Please try again." },
+      { status: 500, headers: noStoreHeaders }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const unauthorised = await requirePmSession();
+  if (unauthorised) return unauthorised;
+
+  try {
+    const payload = (await request.json().catch(() => null)) as {
+      eventId?: unknown;
+      jobIds?: unknown;
+    } | null;
+    const eventId = typeof payload?.eventId === "string" ? payload.eventId : "";
+    const jobIds = Array.isArray(payload?.jobIds)
+      ? payload.jobIds.filter((jobId): jobId is string => typeof jobId === "string")
+      : [];
+
+    if (
+      !isUuid(eventId) ||
+      jobIds.length === 0 ||
+      jobIds.some((jobId) => !isUuid(jobId)) ||
+      new Set(jobIds).size !== jobIds.length
+    ) {
+      return Response.json(
+        { error: "Choose a valid job order." },
+        { status: 400, headers: noStoreHeaders }
+      );
+    }
+
+    await ensureSchema();
+    const sql = getSql();
+    const eventJobs = await sql`SELECT id FROM jobs WHERE event_id = ${eventId}` as { id: string }[];
+    const submittedIds = new Set(jobIds);
+    if (
+      eventJobs.length !== jobIds.length ||
+      eventJobs.some((job) => !submittedIds.has(job.id))
+    ) {
+      return Response.json(
+        { error: "The job list changed. Refresh the PM view and try again." },
+        { status: 409, headers: noStoreHeaders }
+      );
+    }
+
+    const updatedRows = await sql`
+      WITH ordered_jobs AS (
+        SELECT job_id::uuid, position - 1 AS sort_order
+        FROM json_array_elements_text(${JSON.stringify(jobIds)}::json) WITH ORDINALITY AS input(job_id, position)
+      )
+      UPDATE jobs
+      SET sort_order = ordered_jobs.sort_order
+      FROM ordered_jobs
+      WHERE jobs.id = ordered_jobs.job_id AND jobs.event_id = ${eventId}
+      RETURNING jobs.id
+    `;
+
+    if (updatedRows.length !== jobIds.length) {
+      return Response.json(
+        { error: "The complete job order could not be saved." },
+        { status: 409, headers: noStoreHeaders }
+      );
+    }
+
+    return Response.json({ reorderedJobIds: jobIds }, { headers: noStoreHeaders });
+  } catch (error) {
+    console.error("Failed to reorder PM jobs", error);
+    return Response.json(
+      { error: "We couldn’t save that running order. Please try again." },
       { status: 500, headers: noStoreHeaders }
     );
   }

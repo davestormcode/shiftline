@@ -16,6 +16,7 @@ type JobRow = {
   title: string;
   details: string;
   priority: JobPriority;
+  sort_order: number;
   assignee: string | null;
   done: boolean;
   completed_by: string | null;
@@ -50,10 +51,11 @@ async function readEvent(eventId: string) {
   if (!event) return null;
 
   const jobRows = await sql`
-    SELECT id, event_id, title, details, priority, assignee, done, completed_by, completed_at, created_at
+    SELECT id, event_id, title, details, priority, sort_order, assignee, done, completed_by, completed_at, created_at
     FROM jobs
     WHERE event_id = ${eventId}
     ORDER BY
+      sort_order ASC,
       done ASC,
       CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
       created_at ASC,
@@ -141,8 +143,16 @@ export async function POST(request: Request) {
         return Response.json({ error: "Add a short job title." }, { status: 400 });
       }
       await sql`
-        INSERT INTO jobs (id, event_id, title, details, priority, assignee)
-        VALUES (${crypto.randomUUID()}, ${eventId}, ${title}, ${details}, ${jobPriority}, ${assignee || null})
+        INSERT INTO jobs (id, event_id, title, details, priority, sort_order, assignee)
+        VALUES (
+          ${crypto.randomUUID()},
+          ${eventId},
+          ${title},
+          ${details},
+          ${jobPriority},
+          COALESCE((SELECT MAX(sort_order) + 1 FROM jobs WHERE event_id = ${eventId}), 0),
+          ${assignee || null}
+        )
       `;
       return Response.json({ event: await readEvent(eventId) }, { status: 201 });
     }

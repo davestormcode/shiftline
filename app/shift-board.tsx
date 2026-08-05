@@ -269,18 +269,10 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
           </section>
         ) : (
           <>
-            <section className="event-access-bar" aria-label="Private event link">
-              <div>
-                <span className="access-icon" aria-hidden="true">↗</span>
-                <p><strong>Private event link</strong><span>Only people with this exact link can open this board.</span></p>
-              </div>
-              <button type="button" onClick={copyEventLink}>{copied ? "Copied" : "Copy link"}</button>
-            </section>
-
             <section className="event-heading">
               <div>
                 <p className="eyebrow">LIVE STORM SHIFT BOARD</p>
-                <h1>{boardEvent.name}</h1>
+                <h1 title={boardEvent.name}>{boardEvent.name}</h1>
               </div>
               <p className="date-stamp">
                 Opened {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(boardEvent.createdAt))}
@@ -307,7 +299,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
               <section className="jobs-panel">
                 <div className="section-title">
                   <div>
-                    <p className="eyebrow">PRIORITY RUNNING ORDER</p>
+                    <p className="eyebrow">LIVE RUNNING ORDER</p>
                     <h2>Jobs to finish</h2>
                   </div>
                   <span>{total - completed} remaining</span>
@@ -324,39 +316,41 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                     {boardEvent.jobs.map((job, index) => (
                       <li className={`job-card priority-${job.priority} ${job.done ? "is-done" : ""}`} key={job.id}>
                         <button
-                          className="job-check"
+                          className="job-card-action"
                           type="button"
                           onClick={() => job.done ? reopenJob(job.id) : setCompletingJob(job)}
                           aria-label={job.done ? `Reopen ${job.title}` : `Complete ${job.title}`}
                           disabled={busy}
                         >
-                          {job.done ? "✓" : String(index + 1).padStart(2, "0")}
-                        </button>
-                        <div className="job-body">
-                          <div className="job-meta">
-                            <span className={`priority-badge priority-badge-${job.priority}`}>
-                              {priorityLabels[job.priority]}
-                            </span>
-                            {job.assignee && <span className="assignee-label">Assigned to {job.assignee}</span>}
+                          <span className="job-check" aria-hidden="true">
+                            {job.done ? "✓" : String(index + 1).padStart(2, "0")}
+                          </span>
+                          <div className="job-body">
+                            <div className="job-meta">
+                              <span className={`priority-badge priority-badge-${job.priority}`}>
+                                {priorityLabels[job.priority]}
+                              </span>
+                              {job.assignee && <span className="assignee-label">Assigned to {job.assignee}</span>}
+                            </div>
+                            <h3>{job.title}</h3>
                           </div>
-                          <h3>{job.title}</h3>
-                          {job.details && (
-                            <details>
-                              <summary>Job details <span aria-hidden="true">＋</span></summary>
-                              <p>{job.details}</p>
-                            </details>
-                          )}
-                        </div>
-                        <div className="job-status">
-                          {job.done ? (
-                            <>
-                              <span className="initials-badge">{job.completedBy}</span>
-                              <small>Done</small>
-                            </>
-                          ) : (
-                            <span className="open-label">Open</span>
-                          )}
-                        </div>
+                          <div className="job-status">
+                            {job.done ? (
+                              <>
+                                <span className="initials-badge">{job.completedBy}</span>
+                                <small>Done</small>
+                              </>
+                            ) : (
+                              <span className="open-label">Needs doing</span>
+                            )}
+                          </div>
+                        </button>
+                        {job.details && (
+                          <details className="job-details">
+                            <summary>Job details <span aria-hidden="true">＋</span></summary>
+                            <p>{job.details}</p>
+                          </details>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -419,6 +413,14 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 </form>
               </aside>
             </div>
+
+            <section className="event-access-bar event-access-footer" aria-label="Private event link">
+              <div>
+                <span className="access-icon" aria-hidden="true">↗</span>
+                <p><strong>Private event link</strong><span>Only people with this exact link can open this board.</span></p>
+              </div>
+              <button type="button" onClick={copyEventLink}>{copied ? "Copied" : "Copy link"}</button>
+            </section>
           </>
         )}
       </section>

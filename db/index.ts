@@ -31,6 +31,7 @@ export async function ensureSchema() {
       title TEXT NOT NULL,
       details TEXT NOT NULL DEFAULT '',
       priority TEXT NOT NULL DEFAULT 'normal',
+      sort_order INTEGER NOT NULL DEFAULT 0,
       assignee TEXT,
       done BOOLEAN NOT NULL DEFAULT FALSE,
       completed_by TEXT,
@@ -38,8 +39,10 @@ export async function ensureSchema() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'normal'`;
+    await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS assignee TEXT`;
     await sql`CREATE INDEX IF NOT EXISTS jobs_event_id_idx ON jobs (event_id)`;
+    await sql`CREATE INDEX IF NOT EXISTS jobs_event_sort_order_idx ON jobs (event_id, sort_order)`;
     await sql`CREATE INDEX IF NOT EXISTS jobs_event_priority_idx ON jobs (event_id, priority)`;
   })().catch((error) => {
     schemaReady = undefined;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { DragEvent, FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
 type JobPriority = "high" | "normal" | "low";
 
@@ -39,6 +39,7 @@ type SessionResponse = {
 type EventsResponse = {
   events?: ManagedEvent[];
   deletedJobId?: string;
+  reorderedJobIds?: string[];
   error?: string;
 };
 
@@ -60,6 +61,9 @@ export default function PmDashboard() {
   const [events, setEvents] = useState<ManagedEvent[]>([]);
   const [accessCode, setAccessCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reorderingEventId, setReorderingEventId] = useState<string | null>(null);
+  const [draggedJob, setDraggedJob] = useState<{ eventId: string; jobId: string } | null>(null);
+  const [dragOverJobId, setDragOverJobId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [jobToDelete, setJobToDelete] = useState<JobToDelete | null>(null);
   const accessCodeRef = useRef<HTMLInputElement>(null);
@@ -176,6 +180,89 @@ export default function PmDashboard() {
     }
   }
 
+  async function reorderJob(eventId: string, sourceJobId: string, targetJobId: string) {
+    if (sourceJobId === targetJobId || reorderingEventId) return;
+    const liveEvent = events.find((candidate) => candidate.id === eventId);
+    if (!liveEvent) return;
+
+    const sourceIndex = liveEvent.jobs.findIndex((job) => job.id === sourceJobId);
+    const targetIndex = liveEvent.jobs.findIndex((job) => job.id === targetJobId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+
+    const previousJobs = liveEvent.jobs;
+    const nextJobs = [...previousJobs];
+    const [movedJob] = nextJobs.splice(sourceIndex, 1);
+    nextJobs.splice(targetIndex, 0, movedJob);
+
+    setEvents((currentEvents) => currentEvents.map((candidate) =>
+      candidate.id === eventId ? { ...candidate, jobs: nextJobs } : candidate
+    ));
+    setReorderingEventId(eventId);
+    setError("");
+
+    try {
+      await readJson<EventsResponse>(
+        await fetch("/api/pm/events", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ eventId, jobIds: nextJobs.map((job) => job.id) }),
+        })
+      );
+    } catch (reason) {
+      setEvents((currentEvents) => currentEvents.map((candidate) =>
+        candidate.id === eventId ? { ...candidate, jobs: previousJobs } : candidate
+      ));
+      setError(reason instanceof Error ? reason.message : "Please try again.");
+    } finally {
+      setReorderingEventId(null);
+    }
+  }
+
+  function moveJobWithKeyboard(
+    event: KeyboardEvent<HTMLButtonElement>,
+    eventId: string,
+    jobId: string,
+    jobs: ManagedJob[]
+  ) {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const currentIndex = jobs.findIndex((job) => job.id === jobId);
+    const targetIndex = currentIndex + (event.key === "ArrowUp" ? -1 : 1);
+    const targetJob = jobs[targetIndex];
+    if (targetJob) void reorderJob(eventId, jobId, targetJob.id);
+  }
+
+  function startDragging(event: DragEvent<HTMLLIElement>, eventId: string, jobId: string) {
+    if (busy || reorderingEventId) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", jobId);
+    event.dataTransfer.setData("application/x-shiftline-event", eventId);
+    setDraggedJob({ eventId, jobId });
+  }
+
+  function dragOver(event: DragEvent<HTMLLIElement>, eventId: string, jobId: string) {
+    const sourceEventId = draggedJob?.eventId || event.dataTransfer.getData("application/x-shiftline-event");
+    const sourceJobId = draggedJob?.jobId || event.dataTransfer.getData("text/plain");
+    if (sourceEventId !== eventId || !sourceJobId || sourceJobId === jobId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    setDragOverJobId(jobId);
+  }
+
+  function dropJob(event: DragEvent<HTMLLIElement>, eventId: string, targetJobId: string) {
+    event.preventDefault();
+    const sourceEventId = draggedJob?.eventId || event.dataTransfer.getData("application/x-shiftline-event");
+    const sourceJobId = draggedJob?.jobId || event.dataTransfer.getData("text/plain");
+    if (sourceEventId === eventId && sourceJobId) {
+      void reorderJob(eventId, sourceJobId, targetJobId);
+    }
+    setDraggedJob(null);
+    setDragOverJobId(null);
+  }
+
   return (
     <main className="pm-admin-shell">
       <header className="topbar pm-admin-topbar">
@@ -209,7 +296,7 @@ export default function PmDashboard() {
             <div className="pm-login-mark" aria-hidden="true">PM</div>
             <p className="eyebrow">STORM OPERATIONS</p>
             <h1>PM control room</h1>
-            <p>Sign in to see every live event and safely remove jobs from the running order.</p>
+            <p>Sign in to see every live event, arrange the running order and safely remove jobs.</p>
             {configured ? (
               <form onSubmit={signIn}>
                 <label htmlFor="pm-access-code">PM access code</label>
@@ -243,7 +330,7 @@ export default function PmDashboard() {
               <div className="pm-stat-grid" aria-label="Live event totals">
                 <div><strong>{events.length}</strong><span>Events</span></div>
                 <div><strong>{totals.jobs}</strong><span>Jobs</span></div>
-                <div><strong>{totals.open}</strong><span>Open</span></div>
+                <div><strong>{totals.open}</strong><span>Needs doing</span></div>
               </div>
             </section>
 
@@ -284,9 +371,36 @@ export default function PmDashboard() {
                       {liveEvent.jobs.length === 0 ? (
                         <div className="pm-no-jobs">No jobs have been added to this event yet.</div>
                       ) : (
+                        <>
+                        <p className="pm-reorder-note">
+                          Drag jobs into the running order. It saves automatically.
+                          {reorderingEventId === liveEvent.id && <span role="status"> Saving…</span>}
+                        </p>
                         <ul className="pm-job-list">
                           {liveEvent.jobs.map((job) => (
-                            <li key={job.id} className={job.done ? "is-done" : ""}>
+                            <li
+                              key={job.id}
+                              className={`${job.done ? "is-done" : ""} ${draggedJob?.jobId === job.id ? "is-dragging" : ""} ${dragOverJobId === job.id ? "is-drag-over" : ""}`}
+                              draggable={!busy && !reorderingEventId}
+                              onDragStart={(event) => startDragging(event, liveEvent.id, job.id)}
+                              onDragOver={(event) => dragOver(event, liveEvent.id, job.id)}
+                              onDragLeave={() => setDragOverJobId((current) => current === job.id ? null : current)}
+                              onDrop={(event) => dropJob(event, liveEvent.id, job.id)}
+                              onDragEnd={() => {
+                                setDraggedJob(null);
+                                setDragOverJobId(null);
+                              }}
+                            >
+                              <button
+                                className="pm-drag-handle"
+                                type="button"
+                                disabled={busy || Boolean(reorderingEventId)}
+                                onKeyDown={(event) => moveJobWithKeyboard(event, liveEvent.id, job.id, liveEvent.jobs)}
+                                aria-label={`Reorder ${job.title}. Use the up and down arrow keys, or drag.`}
+                                title="Drag to reorder"
+                              >
+                                <span aria-hidden="true">⠿</span>
+                              </button>
                               <span className={`pm-job-priority priority-badge-${job.priority}`}>
                                 {priorityLabels[job.priority]}
                               </span>
@@ -294,7 +408,7 @@ export default function PmDashboard() {
                                 <strong>{job.title}</strong>
                                 <span>
                                   {job.assignee ? `Assigned to ${job.assignee}` : "Unassigned"}
-                                  {job.done ? ` · Completed${job.completedBy ? ` by ${job.completedBy}` : ""}` : " · Open"}
+                                  {job.done ? ` · Completed${job.completedBy ? ` by ${job.completedBy}` : ""}` : " · Needs doing"}
                                 </span>
                               </div>
                               <button
@@ -314,6 +428,7 @@ export default function PmDashboard() {
                             </li>
                           ))}
                         </ul>
+                        </>
                       )}
                     </article>
                   );
