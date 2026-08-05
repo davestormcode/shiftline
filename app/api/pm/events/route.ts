@@ -1,0 +1,148 @@
+import { ensureSchema, getSql } from "../../../../db";
+import { hasPmSession } from "../../../../lib/pm-auth";
+
+export const runtime = "nodejs";
+
+type JobPriority = "high" | "normal" | "low";
+
+type EventRow = {
+  id: string;
+  name: string;
+  created_at: Date;
+};
+
+type JobRow = {
+  id: string;
+  event_id: string;
+  title: string;
+  details: string;
+  priority: JobPriority;
+  assignee: string | null;
+  done: boolean;
+  completed_by: string | null;
+  created_at: Date;
+};
+
+const noStoreHeaders = { "Cache-Control": "private, no-store, max-age=0" };
+
+function isUuid(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function priority(value: string): JobPriority {
+  return value === "high" || value === "low" ? value : "normal";
+}
+
+async function requirePmSession() {
+  if (await hasPmSession()) return null;
+  return Response.json(
+    { error: "Sign in to the PM area to continue." },
+    { status: 401, headers: noStoreHeaders }
+  );
+}
+
+async function readLiveEvents() {
+  await ensureSchema();
+  const sql = getSql();
+  const [eventRows, jobRows] = await Promise.all([
+    sql`
+      SELECT id, name, created_at
+      FROM events
+      ORDER BY created_at DESC, id DESC
+    `,
+    sql`
+      SELECT id, event_id, title, details, priority, assignee, done, completed_by, created_at
+      FROM jobs
+      ORDER BY
+        done ASC,
+        CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
+        created_at ASC,
+        id ASC
+    `,
+  ]);
+
+  const jobsByEvent = new Map<string, JobRow[]>();
+  for (const job of jobRows as JobRow[]) {
+    const jobs = jobsByEvent.get(job.event_id) ?? [];
+    jobs.push(job);
+    jobsByEvent.set(job.event_id, jobs);
+  }
+
+  return (eventRows as EventRow[]).map((event) => ({
+    id: event.id,
+    name: event.name,
+    createdAt: event.created_at.toISOString(),
+    jobs: (jobsByEvent.get(event.id) ?? []).map((job) => ({
+      id: job.id,
+      title: job.title,
+      details: job.details,
+      priority: priority(job.priority),
+      assignee: job.assignee,
+      done: job.done,
+      completedBy: job.completed_by,
+      createdAt: job.created_at.toISOString(),
+    })),
+  }));
+}
+
+export async function GET() {
+  const unauthorised = await requirePmSession();
+  if (unauthorised) return unauthorised;
+
+  try {
+    return Response.json(
+      { events: await readLiveEvents() },
+      { headers: noStoreHeaders }
+    );
+  } catch (error) {
+    console.error("Failed to read PM live events", error);
+    return Response.json(
+      { error: "We couldn’t load the live events. Please try again." },
+      { status: 500, headers: noStoreHeaders }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  const unauthorised = await requirePmSession();
+  if (unauthorised) return unauthorised;
+
+  try {
+    const payload = (await request.json().catch(() => null)) as {
+      eventId?: unknown;
+      jobId?: unknown;
+    } | null;
+    const eventId = typeof payload?.eventId === "string" ? payload.eventId : "";
+    const jobId = typeof payload?.jobId === "string" ? payload.jobId : "";
+
+    if (!isUuid(eventId) || !isUuid(jobId)) {
+      return Response.json(
+        { error: "Choose a valid job to delete." },
+        { status: 400, headers: noStoreHeaders }
+      );
+    }
+
+    await ensureSchema();
+    const sql = getSql();
+    const deletedRows = await sql`
+      DELETE FROM jobs
+      WHERE id = ${jobId} AND event_id = ${eventId}
+      RETURNING id
+    `;
+
+    if (deletedRows.length === 0) {
+      return Response.json(
+        { error: "That job was not found on this event." },
+        { status: 404, headers: noStoreHeaders }
+      );
+    }
+
+    return Response.json({ deletedJobId: jobId }, { headers: noStoreHeaders });
+  } catch (error) {
+    console.error("Failed to delete PM job", error);
+    return Response.json(
+      { error: "We couldn’t delete that job. Please try again." },
+      { status: 500, headers: noStoreHeaders }
+    );
+  }
+}

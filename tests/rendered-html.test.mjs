@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-test("includes the finished Shiftline app shell and metadata", async () => {
-  const [layout, board] = await Promise.all([
+test("includes the finished Shiftline app shell, PM area, and metadata", async () => {
+  const [layout, board, pmPage, pmDashboard] = await Promise.all([
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/shift-board.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/pm/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/pm/pm-dashboard.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(layout, /STORM Shiftline — Every job\. One live line\./i);
@@ -16,17 +18,23 @@ test("includes the finished Shiftline app shell and metadata", async () => {
   assert.match(board, /Private event link/);
   assert.match(board, /Assigned to/);
   assert.match(board, /High priority/);
-  assert.doesNotMatch(`${layout}\n${board}`, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
+  assert.match(board, /PM dashboard/);
+  assert.match(pmPage, /PmDashboard/);
+  assert.match(pmDashboard, /Live events/);
+  assert.match(pmDashboard, /Delete job/);
+  assert.doesNotMatch(`${layout}\n${board}\n${pmDashboard}`, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
 
 test("uses event-scoped shared storage and ships no starter preview", async () => {
-  const [database, packageJson, schema, page, eventPage, api, envExample] = await Promise.all([
+  const [database, packageJson, schema, page, eventPage, api, pmApi, pmAuth, envExample] = await Promise.all([
     readFile(new URL("../db/index.ts", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../db/schema.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/events/[eventId]/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/board/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/pm/events/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../lib/pm-auth.ts", import.meta.url), "utf8"),
     readFile(new URL("../.env.example", import.meta.url), "utf8"),
   ]);
 
@@ -41,7 +49,11 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.match(eventPage, /eventId/);
   assert.match(api, /WHERE event_id = \$\{eventId\}/);
   assert.doesNotMatch(api, /SELECT id, name, created_at\s+FROM events\s+ORDER BY/i);
+  assert.match(pmApi, /DELETE FROM jobs/);
+  assert.match(pmApi, /hasPmSession/);
+  assert.match(pmAuth, /httpOnly: true/);
   assert.match(envExample, /DATABASE_URL/);
+  assert.match(envExample, /PM_ACCESS_CODE/);
   assert.doesNotMatch(packageJson, /vinext|wrangler|cloudflare/i);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });

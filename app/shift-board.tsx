@@ -214,6 +214,9 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
           <span className="product-name">SHIFTLINE</span>
         </Link>
         <div className="top-actions">
+          <Link className="pm-dashboard-link" href="/pm">
+            PM dashboard
+          </Link>
           {boardEvent && (
             <button className="share-button" type="button" onClick={copyEventLink}>
               {copied ? "Link copied" : "Share board"}

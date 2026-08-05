@@ -4,11 +4,13 @@ Shiftline is a STORM-branded shared event shift board. A PM creates a private ev
 
 Each event lives at `/events/<event-id>`. The root page never lists events and the API only returns the event identified by that unguessable link. Anyone with the full link can access that board, so treat the URL as the sharing credential.
 
+The protected PM control room lives at `/pm`. It lists every live event and its jobs, links back to each board, and lets the PM permanently delete individual jobs. Set a private `PM_ACCESS_CODE` to enable it; successful sign-in is stored in a secure HTTP-only cookie for 12 hours.
+
 ## Local development
 
 ```bash
 cp .env.example .env.local
-# Replace DATABASE_URL with a PostgreSQL connection string.
+# Replace DATABASE_URL and PM_ACCESS_CODE with private values.
 pnpm install
 pnpm run dev
 ```
@@ -20,7 +22,8 @@ The app is a standard Next.js project and uses Neon PostgreSQL through `DATABASE
 1. Import `davestormcode/shiftline` into Vercel.
 2. Connect Neon through the Vercel Marketplace.
 3. Make sure the integration adds `DATABASE_URL` to Production, Preview and Development.
-4. Deploy. Vercel will run `pnpm run build` and serve the Next.js app.
+4. Add a long, private `PM_ACCESS_CODE` to the same environments.
+5. Deploy. Vercel will run `pnpm run build` and serve the Next.js app.
 
 After changing environment variables, redeploy so the new values are available to the app.
 
