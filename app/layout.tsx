@@ -9,25 +9,25 @@ export async function generateMetadata(): Promise<Metadata> {
   const previewImage = `${protocol}://${host}/og.png`;
 
   return {
-    title: "Shiftline — One shift. One team. All done.",
-    description: "A shared event shift board for jobs, details, team initials and live progress.",
+    title: "STORM Shiftline — Every job. One live line.",
+    description: "Private event shift boards for priorities, assignees, team initials and live progress.",
     openGraph: {
-      title: "Shiftline — One shift. One team. All done.",
-      description: "A shared event shift board that gets the whole team over the line.",
+      title: "STORM Shiftline — Every job. One live line.",
+      description: "A private event shift board that gets the whole team over the line.",
       type: "website",
       images: [{ url: previewImage, width: 1731, height: 909, alt: "Shiftline team progress board" }],
     },
     twitter: {
       card: "summary_large_image",
-      title: "Shiftline — One shift. One team. All done.",
-      description: "A shared event shift board that gets the whole team over the line.",
+      title: "STORM Shiftline — Every job. One live line.",
+      description: "A private event shift board that gets the whole team over the line.",
       images: [previewImage],
     },
   };
 }
 
 export const viewport: Viewport = {
-  themeColor: "#f4f1e8",
+  themeColor: "#141414",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

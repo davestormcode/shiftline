@@ -15,10 +15,15 @@ export const jobs = pgTable(
       .references(() => events.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     details: text("details").notNull().default(""),
+    priority: text("priority").notNull().default("normal"),
+    assignee: text("assignee"),
     done: boolean("done").notNull().default(false),
     completedBy: text("completed_by"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("jobs_event_id_idx").on(table.eventId)]
+  (table) => [
+    index("jobs_event_id_idx").on(table.eventId),
+    index("jobs_event_priority_idx").on(table.eventId, table.priority),
+  ]
 );

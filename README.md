@@ -1,6 +1,8 @@
 # Shiftline
 
-Shiftline is a shared event shift board. A PM creates an event and adds jobs, the team checks them off with their initials, and a live progress bar shows how close the shift is to being wrapped.
+Shiftline is a STORM-branded shared event shift board. A PM creates a private event link, adds priority-ranked jobs, optional details and an assignee, and the team checks them off with their initials. A live progress bar shows how close the shift is to being wrapped.
+
+Each event lives at `/events/<event-id>`. The root page never lists events and the API only returns the event identified by that unguessable link. Anyone with the full link can access that board, so treat the URL as the sharing credential.
 
 ## Local development
 
