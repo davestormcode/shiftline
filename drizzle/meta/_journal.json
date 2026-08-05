@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1785870652808,
+      "tag": "0000_productive_swordsman",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1785874698807,
+      "tag": "0001_lively_patch",
+      "breakpoints": true
+    }
+  ]
+}

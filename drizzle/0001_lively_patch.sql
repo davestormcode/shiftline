@@ -1,0 +1,1 @@
+CREATE INDEX `jobs_event_id_idx` ON `jobs` (`event_id`);
