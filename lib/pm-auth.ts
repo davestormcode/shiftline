@@ -15,7 +15,7 @@ function digest(value: string) {
 }
 
 export function isPmAccessConfigured() {
-  return accessCode().length >= 8;
+  return accessCode().length >= 5;
 }
 
 export function verifyPmAccessCode(candidate: string) {

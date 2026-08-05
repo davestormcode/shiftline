@@ -52,6 +52,7 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.match(pmApi, /DELETE FROM jobs/);
   assert.match(pmApi, /hasPmSession/);
   assert.match(pmAuth, /httpOnly: true/);
+  assert.match(pmAuth, /accessCode\(\)\.length >= 5/);
   assert.match(envExample, /DATABASE_URL/);
   assert.match(envExample, /PM_ACCESS_CODE/);
   assert.doesNotMatch(packageJson, /vinext|wrangler|cloudflare/i);
