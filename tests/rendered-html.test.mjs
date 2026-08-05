@@ -20,6 +20,9 @@ test("includes the finished Shiftline app shell, PM area, and metadata", async (
   assert.match(board, /High priority/);
   assert.match(board, /Needs doing/);
   assert.match(board, /job-card-action/);
+  assert.match(board, /Jump to add a task/);
+  assert.match(board, /playCompletionPing/);
+  assert.match(board, /AudioContext/);
   assert.match(board, /PM dashboard/);
   assert.match(pmPage, /PmDashboard/);
   assert.match(pmDashboard, /Live events/);

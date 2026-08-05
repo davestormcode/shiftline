@@ -82,6 +82,22 @@ a:focus-visible {
 .product-name { color: white; font-size: 13px; font-weight: 650; letter-spacing: .18em; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 
+.aat-hotspot {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 50%;
+  color: rgba(255,255,255,.28);
+  display: inline-grid;
+  place-items: center;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-decoration: none;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.aat-hotspot:hover { background: rgba(255,255,255,.08); color: white; }
+
 .new-event-button,
 .share-button,
 .pm-dashboard-link {
@@ -399,6 +415,7 @@ a:focus-visible {
   background: var(--storm-black);
   border-top: 5px solid var(--storm-red);
   color: white;
+  scroll-margin-top: 104px;
 }
 
 .pm-label { display: flex; align-items: center; gap: 9px; color: rgba(255,255,255,.55); font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 27px; }

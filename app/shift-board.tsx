@@ -40,6 +40,36 @@ const priorityLabels: Record<JobPriority, string> = {
   low: "Low priority",
 };
 
+const completionNotes = [
+  { delay: 0, frequency: 523.25, volume: 0.46 },
+  { delay: 0.08, frequency: 659.25, volume: 0.4 },
+  { delay: 0.16, frequency: 783.99, volume: 0.36 },
+  { delay: 0.27, frequency: 1046.5, volume: 0.3 },
+] as const;
+
+function playCompletionPing(context: AudioContext) {
+  const now = context.currentTime;
+  const master = context.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.exponentialRampToValueAtTime(0.24, now + 0.018);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+  master.connect(context.destination);
+
+  for (const note of completionNotes) {
+    const start = now + note.delay;
+    const oscillator = context.createOscillator();
+    const noteGain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(note.frequency, start);
+    noteGain.gain.setValueAtTime(0.0001, start);
+    noteGain.gain.exponentialRampToValueAtTime(note.volume, start + 0.012);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.58);
+    oscillator.connect(noteGain).connect(master);
+    oscillator.start(start);
+    oscillator.stop(start + 0.6);
+  }
+}
+
 async function updateBoard(payload: Record<string, string>) {
   const response = await fetch("/api/board", {
     method: "POST",
@@ -69,6 +99,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   const [copied, setCopied] = useState(false);
   const eventInputRef = useRef<HTMLInputElement>(null);
   const initialsInputRef = useRef<HTMLInputElement>(null);
+  const completionAudioRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     if (!eventId) return;
@@ -106,6 +137,12 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
     if (completingJob) initialsInputRef.current?.focus();
   }, [completingJob]);
 
+  useEffect(() => () => {
+    const context = completionAudioRef.current;
+    completionAudioRef.current = null;
+    if (context && context.state !== "closed") void context.close();
+  }, []);
+
   const completed = boardEvent?.jobs.filter((job) => job.done).length ?? 0;
   const total = boardEvent?.jobs.length ?? 0;
   const progress = total ? Math.round((completed / total) * 100) : 0;
@@ -113,6 +150,18 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   function accept(data: BoardResponse) {
     if (data.event) setBoardEvent(data.event);
     setError("");
+  }
+
+  async function prepareCompletionPing() {
+    try {
+      completionAudioRef.current ??= new AudioContext();
+      if (completionAudioRef.current.state === "suspended") {
+        await completionAudioRef.current.resume();
+      }
+      return completionAudioRef.current;
+    } catch {
+      return null;
+    }
   }
 
   async function createEvent(event: FormEvent) {
@@ -160,6 +209,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   async function completeJob(event: FormEvent) {
     event.preventDefault();
     if (!boardEvent || !completingJob || !initials.trim()) return;
+    const audioContext = await prepareCompletionPing();
     setBusy(true);
     try {
       const data = await updateBoard({
@@ -169,6 +219,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
         initials,
       });
       accept(data);
+      if (audioContext) playCompletionPing(audioContext);
       setCompletingJob(null);
       setInitials("");
     } catch (reason) {
@@ -214,6 +265,16 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
           <span className="product-name">SHIFTLINE</span>
         </Link>
         <div className="top-actions">
+          {boardEvent && (
+            <a
+              className="aat-hotspot"
+              href="#add-task"
+              aria-label="Jump to add a task"
+              title="Add a task"
+            >
+              AAT
+            </a>
+          )}
           <Link className="pm-dashboard-link" href="/pm">
             PM dashboard
           </Link>
@@ -357,7 +418,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 )}
               </section>
 
-              <aside className="pm-panel">
+              <aside className="pm-panel" id="add-task">
                 <div className="pm-label"><span>PM</span> tools</div>
                 <h2>Add a job</h2>
                 <p>Set the owner and priority so the crew knows what comes first.</p>
