@@ -23,6 +23,8 @@ test("includes the finished Shiftline app shell, PM area, and metadata", async (
   assert.match(board, /Jump to add a task/);
   assert.match(board, /playCompletionPing/);
   assert.match(board, /AudioContext/);
+  assert.match(board, /Undo this completion/);
+  assert.match(board, /Undo completion/);
   assert.match(board, /PM dashboard/);
   assert.match(pmPage, /PmDashboard/);
   assert.match(pmDashboard, /Live events/);
@@ -56,10 +58,13 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.match(page, /ShiftBoard/);
   assert.match(eventPage, /eventId/);
   assert.match(api, /WHERE event_id = \$\{eventId\}/);
+  assert.match(api, /done ASC/);
+  assert.match(api, /completed_at END DESC NULLS LAST/);
   assert.doesNotMatch(api, /SELECT id, name, created_at\s+FROM events\s+ORDER BY/i);
   assert.match(pmApi, /DELETE FROM jobs/);
   assert.match(pmApi, /export async function PATCH/);
   assert.match(pmApi, /sort_order/);
+  assert.match(pmApi, /completed_at END DESC NULLS LAST/);
   assert.match(pmApi, /hasPmSession/);
   assert.match(pmAuth, /httpOnly: true/);
   assert.match(pmAuth, /accessCode\(\)\.length >= 5/);

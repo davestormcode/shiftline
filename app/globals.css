@@ -524,6 +524,12 @@ a:focus-visible {
 .pm-confirm-delete { border: 1px solid var(--storm-red-deep); background: var(--storm-red-deep); color: white; }
 .pm-confirm-delete:hover { background: var(--storm-red); border-color: var(--storm-red); }
 .pm-cancel-delete:disabled, .pm-confirm-delete:disabled { opacity: .5; cursor: not-allowed; }
+.confirmation-actions { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.confirmation-secondary, .confirmation-primary { min-height: 48px; border-radius: 999px; padding: 0 17px; font-size: 12px; font-weight: 750; }
+.confirmation-secondary { border: 1px solid var(--line); background: white; color: var(--ink); }
+.confirmation-primary { border: 1px solid var(--storm-red-deep); background: var(--storm-red-deep); color: white; }
+.confirmation-primary:hover { background: var(--storm-red); border-color: var(--storm-red); }
+.confirmation-secondary:disabled, .confirmation-primary:disabled { opacity: .5; cursor: not-allowed; }
 
 footer {
   min-height: 110px;

@@ -55,9 +55,9 @@ async function readEvent(eventId: string) {
     FROM jobs
     WHERE event_id = ${eventId}
     ORDER BY
-      sort_order ASC,
       done ASC,
-      CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
+      CASE WHEN done = FALSE THEN sort_order END ASC,
+      CASE WHEN done = TRUE THEN completed_at END DESC NULLS LAST,
       created_at ASC,
       id ASC
   `;

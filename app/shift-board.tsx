@@ -95,6 +95,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   const [jobPriority, setJobPriority] = useState<JobPriority>("normal");
   const [jobAssignee, setJobAssignee] = useState("");
   const [completingJob, setCompletingJob] = useState<Job | null>(null);
+  const [jobToReopen, setJobToReopen] = useState<Job | null>(null);
   const [initials, setInitials] = useState("");
   const [copied, setCopied] = useState(false);
   const eventInputRef = useRef<HTMLInputElement>(null);
@@ -229,16 +230,17 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
     }
   }
 
-  async function reopenJob(jobId: string) {
-    if (!boardEvent) return;
+  async function reopenJob() {
+    if (!boardEvent || !jobToReopen) return;
     setBusy(true);
     try {
       const data = await updateBoard({
         action: "reopenJob",
         eventId: boardEvent.id,
-        jobId,
+        jobId: jobToReopen.id,
       });
       accept(data);
+      setJobToReopen(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Please try again.");
     } finally {
@@ -379,8 +381,8 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                         <button
                           className="job-card-action"
                           type="button"
-                          onClick={() => job.done ? reopenJob(job.id) : setCompletingJob(job)}
-                          aria-label={job.done ? `Reopen ${job.title}` : `Complete ${job.title}`}
+                          onClick={() => job.done ? setJobToReopen(job) : setCompletingJob(job)}
+                          aria-label={job.done ? `Review completion for ${job.title}` : `Complete ${job.title}`}
                           disabled={busy}
                         >
                           <span className="job-check" aria-hidden="true">
@@ -542,6 +544,23 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 {busy ? "Saving…" : "Mark as done"} <span aria-hidden="true">→</span>
               </button>
             </form>
+          </section>
+        </div>
+      )}
+
+      {jobToReopen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setJobToReopen(null)}>
+          <section className="modal reopen-modal" role="dialog" aria-modal="true" aria-labelledby="reopen-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+            <button className="modal-close" type="button" onClick={() => setJobToReopen(null)} aria-label="Close">×</button>
+            <p className="eyebrow">COMPLETED JOB</p>
+            <h2 id="reopen-modal-title">Undo this completion?</h2>
+            <p><strong>{jobToReopen.title}</strong> will move back into the jobs that need doing.</p>
+            <div className="confirmation-actions">
+              <button className="confirmation-secondary" type="button" onClick={() => setJobToReopen(null)} disabled={busy}>Keep as done</button>
+              <button className="confirmation-primary" type="button" onClick={reopenJob} disabled={busy}>
+                {busy ? "Reopening…" : "Undo completion"}
+              </button>
+            </div>
           </section>
         </div>
       )}
