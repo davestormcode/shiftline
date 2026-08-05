@@ -5,11 +5,22 @@ Shiftline is a shared event shift board. A PM creates an event and adds jobs, th
 ## Local development
 
 ```bash
+cp .env.example .env.local
+# Replace DATABASE_URL with a PostgreSQL connection string.
 pnpm install
 pnpm run dev
 ```
 
-The app uses a Cloudflare D1 database through the logical `DB` binding declared in `.openai/hosting.json`. Database migrations live in `drizzle/`.
+The app is a standard Next.js project and uses Neon PostgreSQL through `DATABASE_URL`. On first use it creates the `events` and `jobs` tables automatically; the matching Drizzle migration also lives in `drizzle/`.
+
+## Deploy to Vercel
+
+1. Import `davestormcode/shiftline` into Vercel.
+2. Connect Neon through the Vercel Marketplace.
+3. Make sure the integration adds `DATABASE_URL` to Production, Preview and Development.
+4. Deploy. Vercel will run `pnpm run build` and serve the Next.js app.
+
+After changing environment variables, redeploy so the new values are available to the app.
 
 ## Checks
 

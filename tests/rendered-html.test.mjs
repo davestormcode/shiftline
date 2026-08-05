@@ -16,16 +16,21 @@ test("includes the finished Shiftline app shell and metadata", async () => {
 });
 
 test("uses shared storage and ships no starter preview", async () => {
-  const [hosting, packageJson, schema, page] = await Promise.all([
-    readFile(new URL("../.openai/hosting.json", import.meta.url), "utf8"),
+  const [database, packageJson, schema, page, envExample] = await Promise.all([
+    readFile(new URL("../db/index.ts", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../db/schema.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../.env.example", import.meta.url), "utf8"),
   ]);
 
-  assert.match(hosting, /"d1": "DB"/);
+  assert.match(database, /DATABASE_URL/);
+  assert.match(packageJson, /"@neondatabase\/serverless"/);
+  assert.match(schema, /pgTable/);
   assert.match(schema, /events/);
   assert.match(schema, /jobs/);
   assert.match(page, /ShiftBoard/);
+  assert.match(envExample, /DATABASE_URL/);
+  assert.doesNotMatch(packageJson, /vinext|wrangler|cloudflare/i);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });

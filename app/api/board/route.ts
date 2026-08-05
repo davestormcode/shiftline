@@ -1,9 +1,11 @@
-import { ensureSchema, getD1 } from "../../../db";
+import { ensureSchema, getSql } from "../../../db";
+
+export const runtime = "nodejs";
 
 type EventRow = {
   id: string;
   name: string;
-  created_at: string;
+  created_at: Date;
 };
 
 type JobRow = {
@@ -11,43 +13,49 @@ type JobRow = {
   event_id: string;
   title: string;
   details: string;
-  done: number;
+  done: boolean;
   completed_by: string | null;
-  completed_at: string | null;
-  created_at: string;
+  completed_at: Date | null;
+  created_at: Date;
 };
 
 async function readBoard() {
   await ensureSchema();
-  const db = getD1();
-  const [eventResult, jobResult] = await db.batch([
-    db.prepare(
-      "SELECT id, name, created_at FROM events ORDER BY created_at DESC, rowid DESC"
-    ),
-    db.prepare(
-      "SELECT id, event_id, title, details, done, completed_by, completed_at, created_at FROM jobs ORDER BY created_at ASC, rowid ASC"
-    ),
+  const sql = getSql();
+  const [eventRows, jobRows] = await Promise.all([
+    sql`
+      SELECT id, name, created_at
+      FROM events
+      ORDER BY created_at DESC, id DESC
+    `,
+    sql`
+      SELECT id, event_id, title, details, done, completed_by, completed_at, created_at
+      FROM jobs
+      ORDER BY created_at ASC, id ASC
+    `,
   ]);
+  const events = eventRows as EventRow[];
+  const jobs = jobRows as JobRow[];
 
   const jobsByEvent = new Map<string, JobRow[]>();
-  for (const row of jobResult.results as JobRow[]) {
+  for (const row of jobs) {
     const existing = jobsByEvent.get(row.event_id) ?? [];
     existing.push(row);
     jobsByEvent.set(row.event_id, existing);
   }
 
-  return (eventResult.results as EventRow[]).map((event) => ({
+  return events.map((event) => ({
     id: event.id,
     name: event.name,
-    createdAt: event.created_at,
+    createdAt: event.created_at.toISOString(),
     jobs: (jobsByEvent.get(event.id) ?? []).map((job) => ({
       id: job.id,
       title: job.title,
       details: job.details,
-      done: Boolean(job.done),
+      done: job.done,
       completedBy: job.completed_by,
-      completedAt: job.completed_at,
-      createdAt: job.created_at,
+      completedAt: job.completed_at?.toISOString() ?? null,
+      createdAt: job.created_at.toISOString(),
     })),
   }));
 }
@@ -71,7 +79,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     await ensureSchema();
-    const db = getD1();
+    const sql = getSql();
     const payload = (await request.json()) as Record<string, unknown>;
     const action = text(payload.action, 32);
 
@@ -81,7 +89,7 @@ export async function POST(request: Request) {
         return Response.json({ error: "Give the event a name." }, { status: 400 });
       }
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO events (id, name) VALUES (?, ?)").bind(id, name).run();
+      await sql`INSERT INTO events (id, name) VALUES (${id}, ${name})`;
       return Response.json({ events: await readBoard(), selectedEventId: id }, { status: 201 });
     }
 
@@ -92,14 +100,15 @@ export async function POST(request: Request) {
       if (!eventId || !title) {
         return Response.json({ error: "Add a short job title." }, { status: 400 });
       }
-      const event = await db.prepare("SELECT id FROM events WHERE id = ?").bind(eventId).first();
+      const eventRows = await sql`SELECT id FROM events WHERE id = ${eventId}`;
+      const [event] = eventRows as { id: string }[];
       if (!event) {
         return Response.json({ error: "That event is no longer available." }, { status: 404 });
       }
-      await db
-        .prepare("INSERT INTO jobs (id, event_id, title, details) VALUES (?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), eventId, title, details)
-        .run();
+      await sql`
+        INSERT INTO jobs (id, event_id, title, details)
+        VALUES (${crypto.randomUUID()}, ${eventId}, ${title}, ${details})
+      `;
       return Response.json({ events: await readBoard() }, { status: 201 });
     }
 
@@ -112,12 +121,11 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      await db
-        .prepare(
-          "UPDATE jobs SET done = 1, completed_by = ?, completed_at = CURRENT_TIMESTAMP WHERE id = ?"
-        )
-        .bind(initials, jobId)
-        .run();
+      await sql`
+        UPDATE jobs
+        SET done = TRUE, completed_by = ${initials}, completed_at = CURRENT_TIMESTAMP
+        WHERE id = ${jobId}
+      `;
       return Response.json({ events: await readBoard() });
     }
 
@@ -126,12 +134,11 @@ export async function POST(request: Request) {
       if (!jobId) {
         return Response.json({ error: "Choose a job to reopen." }, { status: 400 });
       }
-      await db
-        .prepare(
-          "UPDATE jobs SET done = 0, completed_by = NULL, completed_at = NULL WHERE id = ?"
-        )
-        .bind(jobId)
-        .run();
+      await sql`
+        UPDATE jobs
+        SET done = FALSE, completed_by = NULL, completed_at = NULL
+        WHERE id = ${jobId}
+      `;
       return Response.json({ events: await readBoard() });
     }
 
