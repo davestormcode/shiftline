@@ -94,7 +94,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   const [completingJob, setCompletingJob] = useState<Job | null>(null);
   const [jobToReopen, setJobToReopen] = useState<Job | null>(null);
   const [initials, setInitials] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState<"crew" | "display" | null>(null);
   const initialsInputRef = useRef<HTMLInputElement>(null);
   const completionAudioRef = useRef<AudioContext | null>(null);
 
@@ -223,11 +223,14 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
     }
   }
 
-  async function copyEventLink() {
+  async function copyEventLink(kind: "crew" | "display" = "crew") {
+    if (!boardEvent) return;
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
+      const suffix = kind === "display" ? "/display" : "";
+      const url = `${window.location.origin}/events/${boardEvent.id}${suffix}`;
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(kind);
+      window.setTimeout(() => setCopiedLink(null), 2200);
     } catch {
       setError("Copy didn’t work. Select the address in your browser instead.");
     }
@@ -256,8 +259,8 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
             PM dashboard
           </Link>
           {boardEvent && (
-            <button className="share-button" type="button" onClick={copyEventLink}>
-              {copied ? "Link copied" : "Share GIFF"}
+            <button className="share-button" type="button" onClick={() => copyEventLink("crew")}>
+              {copiedLink === "crew" ? "Link copied" : "Share GIFF"}
             </button>
           )}
         </div>
@@ -452,13 +455,26 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
               </aside>
             </div>
 
-            <section className="event-access-bar event-access-footer" aria-label="Private GIFF link">
-              <div>
-                <span className="access-icon" aria-hidden="true">↗</span>
-                <p><strong>Private GIFF link</strong><span>Only people with this exact link can open this GIFF.</span></p>
-              </div>
-              <button type="button" onClick={copyEventLink}>{copied ? "Copied" : "Copy link"}</button>
-            </section>
+            <div className="event-access-stack event-access-footer" aria-label="GIFF links">
+              <section className="event-access-bar" aria-label="Crew link">
+                <div>
+                  <span className="access-icon" aria-hidden="true">↗</span>
+                  <p><strong>Crew link</strong><span>Share this private task board with the crew.</span></p>
+                </div>
+                <button type="button" onClick={() => copyEventLink("crew")}>
+                  {copiedLink === "crew" ? "Copied" : "Copy link"}
+                </button>
+              </section>
+              <section className="event-access-bar display-access-bar" aria-label="Digital display link">
+                <div>
+                  <span className="access-icon display-access-icon" aria-hidden="true">▯</span>
+                  <p><strong>Digital display link</strong><span>Portrait live view designed for a 1080 × 1920 screen.</span></p>
+                </div>
+                <button type="button" onClick={() => copyEventLink("display")}>
+                  {copiedLink === "display" ? "Copied" : "Copy link"}
+                </button>
+              </section>
+            </div>
           </>
         )}
       </section>

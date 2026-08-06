@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-test("includes the finished STORM GIFF app shell, PM area, and metadata", async () => {
-  const [layout, openGraphImage, board, pmPage, pmDashboard] = await Promise.all([
+test("includes the finished STORM GIFF app shell, PM area, display, and metadata", async () => {
+  const [layout, openGraphImage, board, digitalDisplay, digitalDisplayPage, pmPage, pmDashboard] = await Promise.all([
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/opengraph-image.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/shift-board.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/digital-display.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/events/[eventId]/display/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/pm/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/pm/pm-dashboard.tsx", import.meta.url), "utf8"),
   ]);
@@ -24,7 +26,10 @@ test("includes the finished STORM GIFF app shell, PM area, and metadata", async 
   assert.doesNotMatch(board, /Start a GIFF/);
   assert.match(board, /Add a task/);
   assert.match(board, /htmlFor="job-title">Task/);
-  assert.match(board, /Private GIFF link/);
+  assert.match(board, /Crew link/);
+  assert.match(board, /Digital display link/);
+  assert.match(board, /1080 × 1920/);
+  assert.match(board, /\/events\/\$\{boardEvent\.id\}\$\{suffix\}/);
   assert.match(board, /Assigned to/);
   assert.match(board, /High priority/);
   assert.match(board, /Needs doing/);
@@ -35,6 +40,14 @@ test("includes the finished STORM GIFF app shell, PM area, and metadata", async 
   assert.match(board, /Undo this completion/);
   assert.match(board, /Undo completion/);
   assert.match(board, /PM dashboard/);
+  assert.match(digitalDisplay, /tasksPerPage = 5/);
+  assert.match(digitalDisplay, /8_000/);
+  assert.match(digitalDisplay, /Task page/);
+  assert.match(digitalDisplay, /10_000/);
+  assert.match(digitalDisplay, /Live output · updates every 10 seconds/);
+  assert.doesNotMatch(digitalDisplay, /Recently completed/);
+  assert.match(digitalDisplayPage, /DigitalDisplay/);
+  assert.match(digitalDisplayPage, /index: false/);
   assert.match(pmPage, /PmDashboard/);
   assert.match(pmDashboard, /Live GIFFs/);
   assert.match(pmDashboard, /Create a GIFF/);
