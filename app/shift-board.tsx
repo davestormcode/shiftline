@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import StormBrand from "./storm-brand";
 
 type JobPriority = "high" | "normal" | "low";
 
@@ -240,10 +241,9 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
     <main className="app-shell">
       <header className="topbar">
         <Link className="brand" href="/" aria-label="STORM GIFF home">
-          <span className="storm-wordmark">STORM</span>
-          <span className="brand-divider" aria-hidden="true" />
-          <span className="product-name">GIFF</span>
+          <StormBrand />
         </Link>
+        <p className="topbar-title">Site operations, finished properly.</p>
         <div className="top-actions">
           {boardEvent && (
             <a
@@ -480,7 +480,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       </section>
 
       <footer>
-        <span><b>STORM</b> / GIFF</span>
+        <StormBrand className="footer-storm-brand" />
         <p>Site tasks. Clear owners. Nothing forgotten.</p>
       </footer>
 

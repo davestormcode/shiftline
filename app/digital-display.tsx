@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import StormBrand from "./storm-brand";
 
 type JobPriority = "high" | "normal" | "low";
 
@@ -45,11 +46,7 @@ const tasksPerPage = 9;
 
 function DisplayBrand() {
   return (
-    <div className="display-brand" aria-label="STORM GIFF">
-      <span>STORM</span>
-      <i aria-hidden="true" />
-      <strong>GIFF</strong>
-    </div>
+    <div className="display-brand"><StormBrand /></div>
   );
 }
 
@@ -255,7 +252,7 @@ export default function DigitalDisplay({ eventId, crewUrl }: DigitalDisplayProps
         </section>
 
         <div className="digital-display-footer">
-          <span><b>STORM</b> / GIFF</span>
+          <StormBrand className="footer-storm-brand" />
           <p>{error ? `Connection issue · ${error}` : "Live output · updates every 10 seconds"}</p>
         </div>
       </div>

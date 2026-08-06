@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { DragEvent, FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import StormBrand from "../storm-brand";
 
 type JobPriority = "high" | "normal" | "low";
 
@@ -331,10 +332,9 @@ export default function PmDashboard() {
     <main className="pm-admin-shell">
       <header className="topbar pm-admin-topbar">
         <Link className="brand" href="/" aria-label="STORM GIFF home">
-          <span className="storm-wordmark">STORM</span>
-          <span className="brand-divider" aria-hidden="true" />
-          <span className="product-name">GIFF</span>
+          <StormBrand />
         </Link>
+        <p className="topbar-title">PM control room</p>
         <div className="top-actions">
           {authenticated && (
             <button className="share-button" type="button" onClick={signOut} disabled={busy}>
@@ -553,7 +553,7 @@ export default function PmDashboard() {
       </section>
 
       <footer>
-        <span><b>STORM</b> / GIFF</span>
+        <StormBrand className="footer-storm-brand" />
         <p>Protected PM operations.</p>
       </footer>
 
