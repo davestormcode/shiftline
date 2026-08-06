@@ -3,15 +3,21 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 test("includes the finished STORM GIFF app shell, PM area, and metadata", async () => {
-  const [layout, board, pmPage, pmDashboard] = await Promise.all([
+  const [layout, openGraphImage, board, pmPage, pmDashboard] = await Promise.all([
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/opengraph-image.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/shift-board.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/pm/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/pm/pm-dashboard.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(layout, /STORM GIFF — Site tasks\. Clear owners\. Nothing forgotten\./i);
-  assert.match(layout, /og-giff\.jpg/);
+  assert.match(layout, /opengraph-image/);
+  assert.match(openGraphImage, /width: 1200/);
+  assert.match(openGraphImage, /height: 630/);
+  assert.match(openGraphImage, /#141414/);
+  assert.match(openGraphImage, /#c40014/);
+  assert.match(openGraphImage, /Site tasks\. Clear owners\./);
   assert.match(board, /STORM/);
   assert.match(board, /GIFF/);
   assert.match(board, /Open PM control room/);

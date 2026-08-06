@@ -6,7 +6,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
   const host = requestHeaders.get("host") ?? "localhost:3000";
   const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const previewImage = `${protocol}://${host}/og-giff.jpg`;
+  const previewImage = `${protocol}://${host}/opengraph-image`;
 
   return {
     title: "STORM GIFF — Site tasks. Clear owners. Nothing forgotten.",
