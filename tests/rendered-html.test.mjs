@@ -54,7 +54,8 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(board, /Undo this completion/);
   assert.match(board, /Undo completion/);
   assert.match(board, /PM dashboard/);
-  assert.match(digitalDisplay, /tasksPerPage = 9/);
+  assert.match(digitalDisplay, /tasksPerPage = 10/);
+  assert.match(styles, /grid-template-rows: repeat\(10, minmax\(0, 1fr\)\)/);
   assert.match(digitalDisplay, /QRCodeSVG/);
   assert.match(digitalDisplay, /Crew link QR code/);
   assert.match(digitalDisplay, /Scan to update/);

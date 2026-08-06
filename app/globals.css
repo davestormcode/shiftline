@@ -667,7 +667,7 @@ footer {
 .display-task-pagination > div { display: flex; align-items: center; justify-content: flex-end; gap: 0.55cqw; }
 .display-task-pagination i { width: 0.65cqw; height: 0.65cqw; display: block; background: rgba(255, 255, 255, 0.24); transition: width 240ms ease, background 240ms ease; }
 .display-task-pagination i.is-current { width: 3.1cqw; background: var(--storm-red); }
-.display-task-list { min-height: 0; margin: 0; padding: 0; display: grid; flex: 1; grid-auto-rows: minmax(0, 1fr); gap: 0.65cqw; overflow: hidden; list-style: none; animation: display-page-in 480ms ease both; }
+.display-task-list { min-height: 0; margin: 0; padding: 0; display: grid; flex: 1; grid-template-rows: repeat(10, minmax(0, 1fr)); gap: 0.65cqw; overflow: hidden; list-style: none; animation: display-page-in 480ms ease both; }
 .display-task { min-height: 0; padding: 1cqw 1.35cqw; display: grid; grid-template-columns: 5.5cqw minmax(0, 1fr) auto; align-items: center; gap: 1.35cqw; border-left: 0.5cqw solid #bcbec3; background: white; color: var(--ink); }
 .display-task.display-priority-high { border-left-color: var(--storm-red); }
 .display-task.display-priority-low { border-left-color: #6d6f74; }

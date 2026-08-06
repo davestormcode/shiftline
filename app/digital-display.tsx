@@ -42,7 +42,7 @@ const priorityLabels: Record<JobPriority, string> = {
   low: "Low priority",
 };
 
-const tasksPerPage = 9;
+const tasksPerPage = 10;
 
 function DisplayBrand() {
   return (
