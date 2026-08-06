@@ -23,6 +23,7 @@ export async function ensureSchema() {
     await sql`CREATE TABLE IF NOT EXISTS events (
       id UUID PRIMARY KEY,
       name TEXT NOT NULL,
+      pm_name TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`;
     await sql`CREATE TABLE IF NOT EXISTS jobs (
@@ -39,6 +40,7 @@ export async function ensureSchema() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'normal'`;
+    await sql`ALTER TABLE events ADD COLUMN IF NOT EXISTS pm_name TEXT NOT NULL DEFAULT ''`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS assignee TEXT`;
     await sql`CREATE INDEX IF NOT EXISTS jobs_event_id_idx ON jobs (event_id)`;

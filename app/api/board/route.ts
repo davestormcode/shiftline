@@ -7,6 +7,7 @@ type JobPriority = "high" | "normal" | "low";
 type EventRow = {
   id: string;
   name: string;
+  pm_name: string;
   created_at: Date;
 };
 
@@ -42,7 +43,7 @@ async function readEvent(eventId: string) {
   await ensureSchema();
   const sql = getSql();
   const eventRows = await sql`
-    SELECT id, name, created_at
+    SELECT id, name, pm_name, created_at
     FROM events
     WHERE id = ${eventId}
     LIMIT 1
@@ -66,6 +67,7 @@ async function readEvent(eventId: string) {
   return {
     id: event.id,
     name: event.name,
+    pmName: event.pm_name,
     createdAt: event.created_at.toISOString(),
     jobs: jobs.map((job) => ({
       id: job.id,
@@ -112,16 +114,6 @@ export async function POST(request: Request) {
     const sql = getSql();
     const payload = (await request.json()) as Record<string, unknown>;
     const action = text(payload.action, 32);
-
-    if (action === "createEvent") {
-      const name = text(payload.name, 80);
-      if (!name) {
-        return Response.json({ error: "Give the GIFF a name." }, { status: 400 });
-      }
-      const id = crypto.randomUUID();
-      await sql`INSERT INTO events (id, name) VALUES (${id}, ${name})`;
-      return Response.json({ event: await readEvent(id) }, { status: 201 });
-    }
 
     const eventId = text(payload.eventId, 64);
     if (!isUuid(eventId)) {

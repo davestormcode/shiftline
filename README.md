@@ -1,10 +1,10 @@
 # STORM GIFF
 
-STORM GIFF is a shared task board: site tasks, clear owners, nothing forgotten. A PM creates a private GIFF link, adds priority-ranked tasks, optional details and an assignee, and the team checks them off with their initials. A live progress bar shows how close the GIFF is to being wrapped.
+STORM GIFF is a shared task board: site tasks, clear owners, nothing forgotten. An authenticated PM creates a private GIFF with the responsible PM’s name, adds priority-ranked tasks, optional details and an assignee, and the team checks them off with their initials. A live progress bar shows how close the GIFF is to being wrapped.
 
 Each GIFF lives at `/events/<event-id>`. The root page never lists GIFFs and the API only returns the GIFF identified by that unguessable link. Anyone with the full link can access that board, so treat the URL as the sharing credential.
 
-The protected PM control room lives at `/pm`. It lists every live GIFF and its tasks, links back to each board, and lets the PM permanently delete individual tasks or an entire GIFF. Set a private `PM_ACCESS_CODE` to enable it; successful sign-in is stored in a secure HTTP-only cookie for 12 hours.
+The protected PM control room lives at `/pm`. It is the only place where new GIFFs can be created, records the PM responsible for each one, lists every live GIFF and its tasks, links back to each board, and lets the PM permanently delete individual tasks or an entire GIFF. Set a private `PM_ACCESS_CODE` to enable it; successful sign-in is stored in a secure HTTP-only cookie for 12 hours.
 
 ## Local development
 

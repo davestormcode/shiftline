@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "pm_name" text DEFAULT '' NOT NULL;

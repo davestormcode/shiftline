@@ -19,6 +19,7 @@ type ManagedJob = {
 type ManagedEvent = {
   id: string;
   name: string;
+  pmName: string;
   createdAt: string;
   jobs: ManagedJob[];
 };
@@ -44,6 +45,7 @@ type SessionResponse = {
 
 type EventsResponse = {
   events?: ManagedEvent[];
+  createdEvent?: ManagedEvent;
   deletedEventId?: string;
   deletedJobId?: string;
   reorderedJobIds?: string[];
@@ -67,6 +69,8 @@ export default function PmDashboard() {
   const [configured, setConfigured] = useState(true);
   const [events, setEvents] = useState<ManagedEvent[]>([]);
   const [accessCode, setAccessCode] = useState("");
+  const [newGiffName, setNewGiffName] = useState("");
+  const [newGiffPmName, setNewGiffPmName] = useState("");
   const [busy, setBusy] = useState(false);
   const [reorderingEventId, setReorderingEventId] = useState<string | null>(null);
   const [draggedJob, setDraggedJob] = useState<{ eventId: string; jobId: string } | null>(null);
@@ -155,9 +159,36 @@ export default function PmDashboard() {
       );
       setAuthenticated(false);
       setEvents([]);
+      setNewGiffName("");
+      setNewGiffPmName("");
       setJobToDelete(null);
       setEventToDelete(null);
       setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createGiff(event: FormEvent) {
+    event.preventDefault();
+    if (!newGiffName.trim() || !newGiffPmName.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const data = await readJson<EventsResponse>(
+        await fetch("/api/pm/events", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: newGiffName, pmName: newGiffPmName }),
+        })
+      );
+      const createdEvent = data.createdEvent;
+      if (!createdEvent) throw new Error("The GIFF was created without a private link.");
+      setEvents((currentEvents) => [createdEvent, ...currentEvents]);
+      setNewGiffName("");
+      setNewGiffPmName("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Please try again.");
     } finally {
@@ -310,7 +341,6 @@ export default function PmDashboard() {
               Sign out
             </button>
           )}
-          <Link className="new-event-button topbar-link" href="/">＋ New GIFF</Link>
         </div>
       </header>
 
@@ -354,6 +384,41 @@ export default function PmDashboard() {
           </section>
         ) : (
           <>
+            <section className="pm-create-giff-bar" aria-labelledby="create-giff-title">
+              <div className="pm-create-giff-copy">
+                <p className="eyebrow">NEW PRIVATE GIFF</p>
+                <h2 id="create-giff-title">Create a GIFF</h2>
+              </div>
+              <form onSubmit={createGiff}>
+                <div>
+                  <label htmlFor="new-giff-name">GIFF name</label>
+                  <input
+                    id="new-giff-name"
+                    value={newGiffName}
+                    onChange={(event) => setNewGiffName(event.target.value)}
+                    placeholder="e.g. Summer Sessions — Friday"
+                    maxLength={80}
+                    disabled={busy}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-giff-pm-name">PM name</label>
+                  <input
+                    id="new-giff-pm-name"
+                    value={newGiffPmName}
+                    onChange={(event) => setNewGiffPmName(event.target.value)}
+                    placeholder="Name of the PM responsible"
+                    maxLength={80}
+                    autoComplete="name"
+                    disabled={busy}
+                  />
+                </div>
+                <button className="primary-button" type="submit" disabled={busy || !newGiffName.trim() || !newGiffPmName.trim()}>
+                  {busy ? "Creating…" : "Create GIFF"}<span aria-hidden="true">→</span>
+                </button>
+              </form>
+            </section>
+
             <section className="pm-dashboard-heading">
               <div>
                 <p className="eyebrow">PM CONTROL ROOM</p>
@@ -371,8 +436,7 @@ export default function PmDashboard() {
               <section className="pm-events-empty">
                 <p className="eyebrow">READY WHEN YOU ARE</p>
                 <h2>No live GIFFs yet.</h2>
-                <p>Create the first private GIFF, then it will appear here automatically.</p>
-                <Link className="primary-button" href="/">Create a GIFF <span aria-hidden="true">→</span></Link>
+                <p>Use the creation bar above to start the first private GIFF.</p>
               </section>
             ) : (
               <section className="pm-event-list" aria-label="All live GIFFs">
@@ -390,6 +454,7 @@ export default function PmDashboard() {
                             Opened {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(liveEvent.createdAt))}
                           </p>
                           <h2>{liveEvent.name}</h2>
+                          <p className="pm-event-owner">PM: {liveEvent.pmName || "Not assigned"}</p>
                         </div>
                         <div className="pm-event-actions">
                           <Link className="pm-open-board" href={`/events/${liveEvent.id}`}>

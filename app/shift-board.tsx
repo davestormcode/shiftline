@@ -2,7 +2,6 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 type JobPriority = "high" | "normal" | "low";
 
@@ -21,6 +20,7 @@ type Job = {
 type ShiftEvent = {
   id: string;
   name: string;
+  pmName: string;
   createdAt: string;
   jobs: Job[];
 };
@@ -82,14 +82,11 @@ async function updateBoard(payload: Record<string, string>) {
 }
 
 export default function ShiftBoard({ eventId }: ShiftBoardProps) {
-  const router = useRouter();
   const [boardEvent, setBoardEvent] = useState<ShiftEvent | null>(null);
   const [loading, setLoading] = useState(Boolean(eventId));
   const [missingEvent, setMissingEvent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [showEventForm, setShowEventForm] = useState(false);
-  const [eventName, setEventName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [jobDetails, setJobDetails] = useState("");
   const [jobPriority, setJobPriority] = useState<JobPriority>("normal");
@@ -98,7 +95,6 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   const [jobToReopen, setJobToReopen] = useState<Job | null>(null);
   const [initials, setInitials] = useState("");
   const [copied, setCopied] = useState(false);
-  const eventInputRef = useRef<HTMLInputElement>(null);
   const initialsInputRef = useRef<HTMLInputElement>(null);
   const completionAudioRef = useRef<AudioContext | null>(null);
 
@@ -131,10 +127,6 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   }, [eventId]);
 
   useEffect(() => {
-    if (showEventForm) eventInputRef.current?.focus();
-  }, [showEventForm]);
-
-  useEffect(() => {
     if (completingJob) initialsInputRef.current?.focus();
   }, [completingJob]);
 
@@ -162,23 +154,6 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       return completionAudioRef.current;
     } catch {
       return null;
-    }
-  }
-
-  async function createEvent(event: FormEvent) {
-    event.preventDefault();
-    if (!eventName.trim()) return;
-    setBusy(true);
-    try {
-      const data = await updateBoard({ action: "createEvent", name: eventName });
-      if (!data.event) throw new Error("The GIFF was created without a board link.");
-      setEventName("");
-      setShowEventForm(false);
-      router.push(`/events/${data.event.id}`);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Please try again.");
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -285,9 +260,6 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
               {copied ? "Link copied" : "Share GIFF"}
             </button>
           )}
-          <button className="new-event-button" type="button" onClick={() => setShowEventForm(true)}>
-            <span aria-hidden="true">＋</span> New GIFF
-          </button>
         </div>
       </header>
 
@@ -310,9 +282,9 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
             <p>
               Check that you have the complete GIFF link, or ask the project manager to share it again.
             </p>
-            <button className="primary-button large" type="button" onClick={() => setShowEventForm(true)}>
-              Create a new GIFF <span aria-hidden="true">→</span>
-            </button>
+            <Link className="primary-button large" href="/pm">
+              Open PM control room <span aria-hidden="true">→</span>
+            </Link>
           </section>
         ) : !boardEvent ? (
           <section className="empty-state home-state">
@@ -321,9 +293,9 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
             <p>
               Give each GIFF its own private task board, rank what matters, assign clear owners and let the whole crew see momentum live.
             </p>
-            <button className="primary-button large" type="button" onClick={() => setShowEventForm(true)}>
-              Start a GIFF <span aria-hidden="true">→</span>
-            </button>
+            <Link className="primary-button large" href="/pm">
+              Open PM control room <span aria-hidden="true">→</span>
+            </Link>
             <div className="feature-ribbon" aria-label="STORM GIFF features">
               <span>Private GIFF links</span>
               <span>Priority-first tasks</span>
@@ -337,9 +309,12 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 <p className="eyebrow">LIVE STORM GIFF</p>
                 <h1 title={boardEvent.name}>{boardEvent.name}</h1>
               </div>
-              <p className="date-stamp">
-                Opened {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(boardEvent.createdAt))}
-              </p>
+              <div className="event-heading-meta">
+                <p className="date-stamp">
+                  Opened {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(boardEvent.createdAt))}
+                </p>
+                <p className="giff-pm-owner">PM: {boardEvent.pmName || "Not assigned"}</p>
+              </div>
             </section>
 
             <section className={`progress-card progress-${progress}`} aria-label={`${progress}% of tasks complete`}>
@@ -492,32 +467,6 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
         <span><b>STORM</b> / GIFF</span>
         <p>Site tasks. Clear owners. Nothing forgotten.</p>
       </footer>
-
-      {showEventForm && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={() => setShowEventForm(false)}>
-          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" onMouseDown={(event) => event.stopPropagation()}>
-            <button className="modal-close" type="button" onClick={() => setShowEventForm(false)} aria-label="Close">×</button>
-            <p className="eyebrow">NEW PRIVATE GIFF</p>
-            <h2 id="event-modal-title">Name the GIFF</h2>
-            <p>We’ll create a unique link to share only with this GIFF team.</p>
-            <form onSubmit={createEvent}>
-              <label htmlFor="event-name">GIFF name</label>
-              <input
-                ref={eventInputRef}
-                id="event-name"
-                value={eventName}
-                onChange={(event) => setEventName(event.target.value)}
-                placeholder="e.g. Summer Sessions — Friday"
-                maxLength={80}
-                disabled={busy}
-              />
-              <button className="primary-button" type="submit" disabled={busy || !eventName.trim()}>
-                {busy ? "Creating…" : "Create private GIFF"} <span aria-hidden="true">→</span>
-              </button>
-            </form>
-          </section>
-        </div>
-      )}
 
       {completingJob && (
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setCompletingJob(null)}>

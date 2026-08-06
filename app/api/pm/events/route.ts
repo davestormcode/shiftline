@@ -8,6 +8,7 @@ type JobPriority = "high" | "normal" | "low";
 type EventRow = {
   id: string;
   name: string;
+  pm_name: string;
   created_at: Date;
 };
 
@@ -34,6 +35,10 @@ function priority(value: string): JobPriority {
   return value === "high" || value === "low" ? value : "normal";
 }
 
+function text(value: unknown, maxLength: number) {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
+
 async function requirePmSession() {
   if (await hasPmSession()) return null;
   return Response.json(
@@ -47,7 +52,7 @@ async function readLiveEvents() {
   const sql = getSql();
   const [eventRows, jobRows] = await Promise.all([
     sql`
-      SELECT id, name, created_at
+      SELECT id, name, pm_name, created_at
       FROM events
       ORDER BY created_at DESC, id DESC
     `,
@@ -74,6 +79,7 @@ async function readLiveEvents() {
   return (eventRows as EventRow[]).map((event) => ({
     id: event.id,
     name: event.name,
+    pmName: event.pm_name,
     createdAt: event.created_at.toISOString(),
     jobs: (jobsByEvent.get(event.id) ?? []).map((job) => ({
       id: job.id,
@@ -101,6 +107,56 @@ export async function GET() {
     console.error("Failed to read PM live GIFFs", error);
     return Response.json(
       { error: "We couldn’t load the live GIFFs. Please try again." },
+      { status: 500, headers: noStoreHeaders }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  const unauthorised = await requirePmSession();
+  if (unauthorised) return unauthorised;
+
+  try {
+    const payload = (await request.json().catch(() => null)) as {
+      name?: unknown;
+      pmName?: unknown;
+    } | null;
+    const name = text(payload?.name, 80);
+    const pmName = text(payload?.pmName, 80);
+
+    if (!name || !pmName) {
+      return Response.json(
+        { error: "Add both a GIFF name and a PM name." },
+        { status: 400, headers: noStoreHeaders }
+      );
+    }
+
+    await ensureSchema();
+    const sql = getSql();
+    const id = crypto.randomUUID();
+    const createdRows = await sql`
+      INSERT INTO events (id, name, pm_name)
+      VALUES (${id}, ${name}, ${pmName})
+      RETURNING id, name, pm_name, created_at
+    `;
+    const [createdEvent] = createdRows as EventRow[];
+
+    return Response.json(
+      {
+        createdEvent: {
+          id: createdEvent.id,
+          name: createdEvent.name,
+          pmName: createdEvent.pm_name,
+          createdAt: createdEvent.created_at.toISOString(),
+          jobs: [],
+        },
+      },
+      { status: 201, headers: noStoreHeaders }
+    );
+  } catch (error) {
+    console.error("Failed to create PM GIFF", error);
+    return Response.json(
+      { error: "We couldn’t create that GIFF. Please try again." },
       { status: 500, headers: noStoreHeaders }
     );
   }

@@ -3,6 +3,7 @@ import { boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle
 export const events = pgTable("events", {
   id: uuid("id").primaryKey(),
   name: text("name").notNull(),
+  pmName: text("pm_name").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
