@@ -1,10 +1,10 @@
-# Shiftline
+# STORM GIFF
 
-Shiftline is a STORM-branded shared event shift board. A PM creates a private event link, adds priority-ranked jobs, optional details and an assignee, and the team checks them off with their initials. A live progress bar shows how close the shift is to being wrapped.
+STORM GIFF is a shared task board: site tasks, clear owners, nothing forgotten. A PM creates a private GIFF link, adds priority-ranked tasks, optional details and an assignee, and the team checks them off with their initials. A live progress bar shows how close the GIFF is to being wrapped.
 
-Each event lives at `/events/<event-id>`. The root page never lists events and the API only returns the event identified by that unguessable link. Anyone with the full link can access that board, so treat the URL as the sharing credential.
+Each GIFF lives at `/events/<event-id>`. The root page never lists GIFFs and the API only returns the GIFF identified by that unguessable link. Anyone with the full link can access that board, so treat the URL as the sharing credential.
 
-The protected PM control room lives at `/pm`. It lists every live event and its jobs, links back to each board, and lets the PM permanently delete individual jobs. Set a private `PM_ACCESS_CODE` to enable it; successful sign-in is stored in a secure HTTP-only cookie for 12 hours.
+The protected PM control room lives at `/pm`. It lists every live GIFF and its tasks, links back to each board, and lets the PM permanently delete individual tasks or an entire GIFF. Set a private `PM_ACCESS_CODE` to enable it; successful sign-in is stored in a secure HTTP-only cookie for 12 hours.
 
 ## Local development
 

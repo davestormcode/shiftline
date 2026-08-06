@@ -485,8 +485,12 @@ a:focus-visible {
 .pm-event-card > header { padding: clamp(24px, 4vw, 38px); display: flex; align-items: start; justify-content: space-between; gap: 28px; }
 .pm-event-date { margin: 0 0 9px; color: var(--storm-red); font-size: 9px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
 .pm-event-card h2 { margin: 0; font-size: clamp(30px, 5vw, 52px); font-weight: 300; line-height: 1; letter-spacing: -.055em; }
+.pm-event-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .pm-open-board { min-height: 42px; padding: 0 15px; display: inline-flex; align-items: center; gap: 16px; border: 1px solid var(--storm-black); border-radius: 999px; color: var(--storm-black); text-decoration: none; font-size: 11px; font-weight: 750; white-space: nowrap; transition: 160ms ease; }
 .pm-open-board:hover { background: var(--storm-black); color: white; }
+.pm-delete-event { min-height: 42px; padding: 0 15px; border: 1px solid var(--storm-red-deep); border-radius: 999px; background: transparent; color: var(--storm-red-deep); font-size: 11px; font-weight: 750; white-space: nowrap; transition: 160ms ease; }
+.pm-delete-event:hover { background: var(--storm-red-deep); color: white; }
+.pm-delete-event:disabled { opacity: .45; cursor: not-allowed; }
 .pm-event-progress { height: 7px; margin: 0 clamp(24px, 4vw, 38px); background: #e7e7e9; overflow: hidden; }
 .pm-event-progress span { display: block; height: 100%; background: var(--green); }
 .pm-event-progress-copy { margin: 10px clamp(24px, 4vw, 38px) 22px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
@@ -598,6 +602,7 @@ footer b { color: var(--storm-red); font-size: 18px; letter-spacing: .03em; }
   .pm-stat-grid > div { min-height: 88px; padding: 14px; }
   .pm-stat-grid strong { font-size: 27px; }
   .pm-event-card > header { align-items: stretch; flex-direction: column; }
+  .pm-event-actions { justify-content: flex-start; }
   .pm-open-board { width: fit-content; }
   .pm-job-list li { grid-template-columns: 30px 1fr auto; gap: 10px 12px; }
   .pm-drag-handle { grid-column: 1; grid-row: 1 / span 2; }

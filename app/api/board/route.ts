@@ -24,7 +24,7 @@ type JobRow = {
   created_at: Date;
 };
 
-const eventLinkError = "That event link isn’t available. Ask the project manager to share it again.";
+const eventLinkError = "That GIFF link isn’t available. Ask the project manager to share it again.";
 
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -100,7 +100,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("Failed to read event board", error);
     return Response.json(
-      { error: "We couldn’t load the shift board. Please try again." },
+      { error: "We couldn’t load the GIFF. Please try again." },
       { status: 500 }
     );
   }
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     if (action === "createEvent") {
       const name = text(payload.name, 80);
       if (!name) {
-        return Response.json({ error: "Give the event a name." }, { status: 400 });
+        return Response.json({ error: "Give the GIFF a name." }, { status: 400 });
       }
       const id = crypto.randomUUID();
       await sql`INSERT INTO events (id, name) VALUES (${id}, ${name})`;
@@ -140,7 +140,7 @@ export async function POST(request: Request) {
       const assignee = text(payload.assignee, 80);
       const jobPriority = priority(payload.priority);
       if (!title) {
-        return Response.json({ error: "Add a short job title." }, { status: 400 });
+        return Response.json({ error: "Add a short task title." }, { status: 400 });
       }
       await sql`
         INSERT INTO jobs (id, event_id, title, details, priority, sort_order, assignee)
@@ -173,7 +173,7 @@ export async function POST(request: Request) {
         RETURNING id
       `;
       if (updatedRows.length === 0) {
-        return Response.json({ error: "That job does not belong to this event." }, { status: 404 });
+        return Response.json({ error: "That task does not belong to this GIFF." }, { status: 404 });
       }
       return Response.json({ event: await readEvent(eventId) });
     }
@@ -181,7 +181,7 @@ export async function POST(request: Request) {
     if (action === "reopenJob") {
       const jobId = text(payload.jobId, 64);
       if (!isUuid(jobId)) {
-        return Response.json({ error: "Choose a job to reopen." }, { status: 400 });
+        return Response.json({ error: "Choose a task to reopen." }, { status: 400 });
       }
       const updatedRows = await sql`
         UPDATE jobs
@@ -190,7 +190,7 @@ export async function POST(request: Request) {
         RETURNING id
       `;
       if (updatedRows.length === 0) {
-        return Response.json({ error: "That job does not belong to this event." }, { status: 404 });
+        return Response.json({ error: "That task does not belong to this GIFF." }, { status: 404 });
       }
       return Response.json({ event: await readEvent(eventId) });
     }

@@ -98,9 +98,9 @@ export async function GET() {
       { headers: noStoreHeaders }
     );
   } catch (error) {
-    console.error("Failed to read PM live events", error);
+    console.error("Failed to read PM live GIFFs", error);
     return Response.json(
-      { error: "We couldn’t load the live events. Please try again." },
+      { error: "We couldn’t load the live GIFFs. Please try again." },
       { status: 500, headers: noStoreHeaders }
     );
   }
@@ -127,7 +127,7 @@ export async function PATCH(request: Request) {
       new Set(jobIds).size !== jobIds.length
     ) {
       return Response.json(
-        { error: "Choose a valid job order." },
+        { error: "Choose a valid task order." },
         { status: 400, headers: noStoreHeaders }
       );
     }
@@ -141,7 +141,7 @@ export async function PATCH(request: Request) {
       eventJobs.some((job) => !submittedIds.has(job.id))
     ) {
       return Response.json(
-        { error: "The job list changed. Refresh the PM view and try again." },
+        { error: "The task list changed. Refresh the PM view and try again." },
         { status: 409, headers: noStoreHeaders }
       );
     }
@@ -160,14 +160,14 @@ export async function PATCH(request: Request) {
 
     if (updatedRows.length !== jobIds.length) {
       return Response.json(
-        { error: "The complete job order could not be saved." },
+        { error: "The complete task order could not be saved." },
         { status: 409, headers: noStoreHeaders }
       );
     }
 
     return Response.json({ reorderedJobIds: jobIds }, { headers: noStoreHeaders });
   } catch (error) {
-    console.error("Failed to reorder PM jobs", error);
+    console.error("Failed to reorder PM tasks", error);
     return Response.json(
       { error: "We couldn’t save that running order. Please try again." },
       { status: 500, headers: noStoreHeaders }
@@ -185,17 +185,36 @@ export async function DELETE(request: Request) {
       jobId?: unknown;
     } | null;
     const eventId = typeof payload?.eventId === "string" ? payload.eventId : "";
+    const deletingEvent = payload?.jobId === undefined || payload.jobId === null;
     const jobId = typeof payload?.jobId === "string" ? payload.jobId : "";
 
-    if (!isUuid(eventId) || !isUuid(jobId)) {
+    if (!isUuid(eventId) || (!deletingEvent && !isUuid(jobId))) {
       return Response.json(
-        { error: "Choose a valid job to delete." },
+        { error: deletingEvent ? "Choose a valid GIFF to delete." : "Choose a valid task to delete." },
         { status: 400, headers: noStoreHeaders }
       );
     }
 
     await ensureSchema();
     const sql = getSql();
+
+    if (deletingEvent) {
+      const deletedRows = await sql`
+        DELETE FROM events
+        WHERE id = ${eventId}
+        RETURNING id
+      `;
+
+      if (deletedRows.length === 0) {
+        return Response.json(
+          { error: "That GIFF was not found." },
+          { status: 404, headers: noStoreHeaders }
+        );
+      }
+
+      return Response.json({ deletedEventId: eventId }, { headers: noStoreHeaders });
+    }
+
     const deletedRows = await sql`
       DELETE FROM jobs
       WHERE id = ${jobId} AND event_id = ${eventId}
@@ -204,16 +223,16 @@ export async function DELETE(request: Request) {
 
     if (deletedRows.length === 0) {
       return Response.json(
-        { error: "That job was not found on this event." },
+        { error: "That task was not found in this GIFF." },
         { status: 404, headers: noStoreHeaders }
       );
     }
 
     return Response.json({ deletedJobId: jobId }, { headers: noStoreHeaders });
   } catch (error) {
-    console.error("Failed to delete PM job", error);
+    console.error("Failed to delete PM item", error);
     return Response.json(
-      { error: "We couldn’t delete that job. Please try again." },
+      { error: "We couldn’t delete that item. Please try again." },
       { status: 500, headers: noStoreHeaders }
     );
   }

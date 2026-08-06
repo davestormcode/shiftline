@@ -8,7 +8,7 @@ const globalForDatabase = globalThis as unknown as {
 export function getSql() {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
-    throw new Error("DATABASE_URL is not configured for Shiftline.");
+    throw new Error("DATABASE_URL is not configured for STORM GIFF.");
   }
 
   globalForDatabase.shiftlineSql ??= neon(databaseUrl);

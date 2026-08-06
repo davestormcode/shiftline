@@ -6,7 +6,7 @@ type EventPageProps = {
 };
 
 export const metadata: Metadata = {
-  title: "Private event board | STORM Shiftline",
+  title: "Private GIFF | STORM GIFF",
   robots: { index: false, follow: false },
 };
 

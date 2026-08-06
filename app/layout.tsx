@@ -6,21 +6,21 @@ export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
   const host = requestHeaders.get("host") ?? "localhost:3000";
   const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const previewImage = `${protocol}://${host}/og.png`;
+  const previewImage = `${protocol}://${host}/og-giff.jpg`;
 
   return {
-    title: "STORM Shiftline — Every job. One live line.",
-    description: "Private event shift boards for priorities, assignees, team initials and live progress.",
+    title: "STORM GIFF — Site tasks. Clear owners. Nothing forgotten.",
+    description: "Private GIFF task boards for priorities, assignees, team initials and live progress.",
     openGraph: {
-      title: "STORM Shiftline — Every job. One live line.",
-      description: "A private event shift board that gets the whole team over the line.",
+      title: "STORM GIFF — Site tasks. Clear owners. Nothing forgotten.",
+      description: "A private GIFF task board that keeps the whole team clear and accountable.",
       type: "website",
-      images: [{ url: previewImage, width: 1731, height: 909, alt: "Shiftline team progress board" }],
+      images: [{ url: previewImage, width: 1200, height: 630, alt: "STORM GIFF team progress board" }],
     },
     twitter: {
       card: "summary_large_image",
-      title: "STORM Shiftline — Every job. One live line.",
-      description: "A private event shift board that gets the whole team over the line.",
+      title: "STORM GIFF — Site tasks. Clear owners. Nothing forgotten.",
+      description: "A private GIFF task board that keeps the whole team clear and accountable.",
       images: [previewImage],
     },
   };

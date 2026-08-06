@@ -171,7 +171,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
     setBusy(true);
     try {
       const data = await updateBoard({ action: "createEvent", name: eventName });
-      if (!data.event) throw new Error("The event was created without a board link.");
+      if (!data.event) throw new Error("The GIFF was created without a board link.");
       setEventName("");
       setShowEventForm(false);
       router.push(`/events/${data.event.id}`);
@@ -261,10 +261,10 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <Link className="brand" href="/" aria-label="STORM Shiftline home">
+        <Link className="brand" href="/" aria-label="STORM GIFF home">
           <span className="storm-wordmark">STORM</span>
           <span className="brand-divider" aria-hidden="true" />
-          <span className="product-name">SHIFTLINE</span>
+          <span className="product-name">GIFF</span>
         </Link>
         <div className="top-actions">
           {boardEvent && (
@@ -282,11 +282,11 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
           </Link>
           {boardEvent && (
             <button className="share-button" type="button" onClick={copyEventLink}>
-              {copied ? "Link copied" : "Share board"}
+              {copied ? "Link copied" : "Share GIFF"}
             </button>
           )}
           <button className="new-event-button" type="button" onClick={() => setShowEventForm(true)}>
-            <span aria-hidden="true">＋</span> New event
+            <span aria-hidden="true">＋</span> New GIFF
           </button>
         </div>
       </header>
@@ -301,32 +301,32 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
 
         {loading ? (
           <div className="loading-state" role="status">
-            <span className="loading-dot" /> Opening the private event board…
+            <span className="loading-dot" /> Opening the private GIFF…
           </div>
         ) : missingEvent ? (
           <section className="empty-state missing-state">
-            <p className="eyebrow">PRIVATE EVENT BOARD</p>
+            <p className="eyebrow">PRIVATE GIFF</p>
             <h1>This link is not available.</h1>
             <p>
-              Check that you have the complete event link, or ask the project manager to share it again.
+              Check that you have the complete GIFF link, or ask the project manager to share it again.
             </p>
             <button className="primary-button large" type="button" onClick={() => setShowEventForm(true)}>
-              Create a new event <span aria-hidden="true">→</span>
+              Create a new GIFF <span aria-hidden="true">→</span>
             </button>
           </section>
         ) : !boardEvent ? (
           <section className="empty-state home-state">
             <p className="eyebrow">STORM EVENT OPERATIONS</p>
-            <h1>Every job. One live line.</h1>
+            <h1>Site tasks. Clear owners. Nothing forgotten.</h1>
             <p>
-              Give each event its own private board, rank what matters, assign clear owners and let the whole crew see momentum live.
+              Give each GIFF its own private task board, rank what matters, assign clear owners and let the whole crew see momentum live.
             </p>
             <button className="primary-button large" type="button" onClick={() => setShowEventForm(true)}>
-              Start a shift board <span aria-hidden="true">→</span>
+              Start a GIFF <span aria-hidden="true">→</span>
             </button>
-            <div className="feature-ribbon" aria-label="Shiftline features">
-              <span>Private event links</span>
-              <span>Priority-first jobs</span>
+            <div className="feature-ribbon" aria-label="STORM GIFF features">
+              <span>Private GIFF links</span>
+              <span>Priority-first tasks</span>
               <span>Clear ownership</span>
             </div>
           </section>
@@ -334,7 +334,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
           <>
             <section className="event-heading">
               <div>
-                <p className="eyebrow">LIVE STORM SHIFT BOARD</p>
+                <p className="eyebrow">LIVE STORM GIFF</p>
                 <h1 title={boardEvent.name}>{boardEvent.name}</h1>
               </div>
               <p className="date-stamp">
@@ -342,11 +342,11 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
               </p>
             </section>
 
-            <section className={`progress-card progress-${progress}`} aria-label={`${progress}% of jobs complete`}>
+            <section className={`progress-card progress-${progress}`} aria-label={`${progress}% of tasks complete`}>
               <div className="progress-copy">
                 <div>
                   <p>Team progress</p>
-                  <strong>{total ? `${completed} of ${total} jobs done` : "Ready for the first job"}</strong>
+                  <strong>{total ? `${completed} of ${total} tasks done` : "Ready for the first task"}</strong>
                 </div>
                 <span>{progress}%</span>
               </div>
@@ -354,7 +354,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 <div className="progress-fill" style={{ width: `${progress}%` }} />
               </div>
               <p className="progress-note">
-                {progress === 100 ? "That’s the shift wrapped. Nice work, team." : progress >= 70 ? "Nearly there — keep the momentum going." : progress > 0 ? "Every tick moves the whole team forward." : "Add jobs below and get the team moving."}
+                {progress === 100 ? "That’s the GIFF wrapped. Nice work, team." : progress >= 70 ? "Nearly there — keep the momentum going." : progress > 0 ? "Every tick moves the whole team forward." : "Add tasks below and get the team moving."}
               </p>
             </section>
 
@@ -363,7 +363,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 <div className="section-title">
                   <div>
                     <p className="eyebrow">LIVE RUNNING ORDER</p>
-                    <h2>Jobs to finish</h2>
+                    <h2>Tasks to finish</h2>
                   </div>
                   <span>{total - completed} remaining</span>
                 </div>
@@ -372,7 +372,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                   <div className="jobs-empty">
                     <span aria-hidden="true">01</span>
                     <h3>Nothing on the list yet</h3>
-                    <p>Use PM tools to add the first job for the team.</p>
+                    <p>Use PM tools to add the first task for the team.</p>
                   </div>
                 ) : (
                   <ol className="job-list">
@@ -410,7 +410,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                         </button>
                         {job.details && (
                           <details className="job-details">
-                            <summary>Job details <span aria-hidden="true">＋</span></summary>
+                            <summary>Task details <span aria-hidden="true">＋</span></summary>
                             <p>{job.details}</p>
                           </details>
                         )}
@@ -422,10 +422,10 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
 
               <aside className="pm-panel" id="add-task">
                 <div className="pm-label"><span>PM</span> tools</div>
-                <h2>Add a job</h2>
+                <h2>Add a task</h2>
                 <p>Set the owner and priority so the crew knows what comes first.</p>
                 <form onSubmit={createJob}>
-                  <label htmlFor="job-title">Job name</label>
+                  <label htmlFor="job-title">Task</label>
                   <input
                     id="job-title"
                     value={jobTitle}
@@ -477,10 +477,10 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
               </aside>
             </div>
 
-            <section className="event-access-bar event-access-footer" aria-label="Private event link">
+            <section className="event-access-bar event-access-footer" aria-label="Private GIFF link">
               <div>
                 <span className="access-icon" aria-hidden="true">↗</span>
-                <p><strong>Private event link</strong><span>Only people with this exact link can open this board.</span></p>
+                <p><strong>Private GIFF link</strong><span>Only people with this exact link can open this GIFF.</span></p>
               </div>
               <button type="button" onClick={copyEventLink}>{copied ? "Copied" : "Copy link"}</button>
             </section>
@@ -489,19 +489,19 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       </section>
 
       <footer>
-        <span><b>STORM</b> / SHIFTLINE</span>
-        <p>Made for teams who finish well.</p>
+        <span><b>STORM</b> / GIFF</span>
+        <p>Site tasks. Clear owners. Nothing forgotten.</p>
       </footer>
 
       {showEventForm && (
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setShowEventForm(false)}>
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" onMouseDown={(event) => event.stopPropagation()}>
             <button className="modal-close" type="button" onClick={() => setShowEventForm(false)} aria-label="Close">×</button>
-            <p className="eyebrow">NEW PRIVATE SHIFT BOARD</p>
-            <h2 id="event-modal-title">Name the event</h2>
-            <p>We’ll create a unique link to share only with this event team.</p>
+            <p className="eyebrow">NEW PRIVATE GIFF</p>
+            <h2 id="event-modal-title">Name the GIFF</h2>
+            <p>We’ll create a unique link to share only with this GIFF team.</p>
             <form onSubmit={createEvent}>
-              <label htmlFor="event-name">Event name</label>
+              <label htmlFor="event-name">GIFF name</label>
               <input
                 ref={eventInputRef}
                 id="event-name"
@@ -512,7 +512,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 disabled={busy}
               />
               <button className="primary-button" type="submit" disabled={busy || !eventName.trim()}>
-                {busy ? "Creating…" : "Create private link"} <span aria-hidden="true">→</span>
+                {busy ? "Creating…" : "Create private GIFF"} <span aria-hidden="true">→</span>
               </button>
             </form>
           </section>
@@ -524,7 +524,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
           <section className="modal completion-modal" role="dialog" aria-modal="true" aria-labelledby="complete-modal-title" onMouseDown={(event) => event.stopPropagation()}>
             <button className="modal-close" type="button" onClick={() => setCompletingJob(null)} aria-label="Close">×</button>
             <span className="complete-icon" aria-hidden="true">✓</span>
-            <p className="eyebrow">JOB COMPLETE</p>
+            <p className="eyebrow">TASK COMPLETE</p>
             <h2 id="complete-modal-title">Nice one. Add your initials.</h2>
             <p className="completed-job-name">{completingJob.title}</p>
             <form onSubmit={completeJob}>
@@ -552,9 +552,9 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setJobToReopen(null)}>
           <section className="modal reopen-modal" role="dialog" aria-modal="true" aria-labelledby="reopen-modal-title" onMouseDown={(event) => event.stopPropagation()}>
             <button className="modal-close" type="button" onClick={() => setJobToReopen(null)} aria-label="Close">×</button>
-            <p className="eyebrow">COMPLETED JOB</p>
+            <p className="eyebrow">COMPLETED TASK</p>
             <h2 id="reopen-modal-title">Undo this completion?</h2>
-            <p><strong>{jobToReopen.title}</strong> will move back into the jobs that need doing.</p>
+            <p><strong>{jobToReopen.title}</strong> will move back into the tasks that need doing.</p>
             <div className="confirmation-actions">
               <button className="confirmation-secondary" type="button" onClick={() => setJobToReopen(null)} disabled={busy}>Keep as done</button>
               <button className="confirmation-primary" type="button" onClick={reopenJob} disabled={busy}>

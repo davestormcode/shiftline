@@ -30,6 +30,12 @@ type JobToDelete = {
   title: string;
 };
 
+type EventToDelete = {
+  eventId: string;
+  name: string;
+  taskCount: number;
+};
+
 type SessionResponse = {
   authenticated?: boolean;
   configured?: boolean;
@@ -38,6 +44,7 @@ type SessionResponse = {
 
 type EventsResponse = {
   events?: ManagedEvent[];
+  deletedEventId?: string;
   deletedJobId?: string;
   reorderedJobIds?: string[];
   error?: string;
@@ -66,6 +73,7 @@ export default function PmDashboard() {
   const [dragOverJobId, setDragOverJobId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [jobToDelete, setJobToDelete] = useState<JobToDelete | null>(null);
+  const [eventToDelete, setEventToDelete] = useState<EventToDelete | null>(null);
   const accessCodeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -147,6 +155,8 @@ export default function PmDashboard() {
       );
       setAuthenticated(false);
       setEvents([]);
+      setJobToDelete(null);
+      setEventToDelete(null);
       setError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Please try again.");
@@ -173,6 +183,29 @@ export default function PmDashboard() {
           : liveEvent
       ));
       setJobToDelete(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteGiff() {
+    if (!eventToDelete) return;
+    setBusy(true);
+    setError("");
+    try {
+      await readJson<EventsResponse>(
+        await fetch("/api/pm/events", {
+          method: "DELETE",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ eventId: eventToDelete.eventId }),
+        })
+      );
+      setEvents((currentEvents) => currentEvents.filter(
+        (liveEvent) => liveEvent.id !== eventToDelete.eventId
+      ));
+      setEventToDelete(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Please try again.");
     } finally {
@@ -266,10 +299,10 @@ export default function PmDashboard() {
   return (
     <main className="pm-admin-shell">
       <header className="topbar pm-admin-topbar">
-        <Link className="brand" href="/" aria-label="STORM Shiftline home">
+        <Link className="brand" href="/" aria-label="STORM GIFF home">
           <span className="storm-wordmark">STORM</span>
           <span className="brand-divider" aria-hidden="true" />
-          <span className="product-name">SHIFTLINE</span>
+          <span className="product-name">GIFF</span>
         </Link>
         <div className="top-actions">
           {authenticated && (
@@ -277,7 +310,7 @@ export default function PmDashboard() {
               Sign out
             </button>
           )}
-          <Link className="new-event-button topbar-link" href="/">＋ New event</Link>
+          <Link className="new-event-button topbar-link" href="/">＋ New GIFF</Link>
         </div>
       </header>
 
@@ -296,7 +329,7 @@ export default function PmDashboard() {
             <div className="pm-login-mark" aria-hidden="true">PM</div>
             <p className="eyebrow">STORM OPERATIONS</p>
             <h1>PM control room</h1>
-            <p>Sign in to see every live event, arrange the running order and safely remove jobs.</p>
+            <p>Sign in to see every live GIFF, arrange its tasks and safely remove anything no longer needed.</p>
             {configured ? (
               <form onSubmit={signIn}>
                 <label htmlFor="pm-access-code">PM access code</label>
@@ -310,7 +343,7 @@ export default function PmDashboard() {
                   disabled={busy}
                 />
                 <button className="primary-button" type="submit" disabled={busy || !accessCode.trim()}>
-                  {busy ? "Signing in…" : "Open live events"}<span aria-hidden="true">→</span>
+                  {busy ? "Signing in…" : "Open live GIFFs"}<span aria-hidden="true">→</span>
                 </button>
               </form>
             ) : (
@@ -324,12 +357,12 @@ export default function PmDashboard() {
             <section className="pm-dashboard-heading">
               <div>
                 <p className="eyebrow">PM CONTROL ROOM</p>
-                <h1>Live events</h1>
-                <p>One protected view of every shift board and every job.</p>
+                <h1>Live GIFFs</h1>
+                <p>One protected view of every GIFF and every task.</p>
               </div>
-              <div className="pm-stat-grid" aria-label="Live event totals">
-                <div><strong>{events.length}</strong><span>Events</span></div>
-                <div><strong>{totals.jobs}</strong><span>Jobs</span></div>
+              <div className="pm-stat-grid" aria-label="Live GIFF totals">
+                <div><strong>{events.length}</strong><span>GIFFs</span></div>
+                <div><strong>{totals.jobs}</strong><span>Tasks</span></div>
                 <div><strong>{totals.open}</strong><span>Needs doing</span></div>
               </div>
             </section>
@@ -337,12 +370,12 @@ export default function PmDashboard() {
             {events.length === 0 ? (
               <section className="pm-events-empty">
                 <p className="eyebrow">READY WHEN YOU ARE</p>
-                <h2>No live events yet.</h2>
-                <p>Create the first private event board, then it will appear here automatically.</p>
-                <Link className="primary-button" href="/">Create an event <span aria-hidden="true">→</span></Link>
+                <h2>No live GIFFs yet.</h2>
+                <p>Create the first private GIFF, then it will appear here automatically.</p>
+                <Link className="primary-button" href="/">Create a GIFF <span aria-hidden="true">→</span></Link>
               </section>
             ) : (
-              <section className="pm-event-list" aria-label="All live events">
+              <section className="pm-event-list" aria-label="All live GIFFs">
                 {events.map((liveEvent) => {
                   const completed = liveEvent.jobs.filter((job) => job.done).length;
                   const progress = liveEvent.jobs.length
@@ -358,9 +391,24 @@ export default function PmDashboard() {
                           </p>
                           <h2>{liveEvent.name}</h2>
                         </div>
-                        <Link className="pm-open-board" href={`/events/${liveEvent.id}`}>
-                          Open board <span aria-hidden="true">↗</span>
-                        </Link>
+                        <div className="pm-event-actions">
+                          <Link className="pm-open-board" href={`/events/${liveEvent.id}`}>
+                            Open GIFF <span aria-hidden="true">↗</span>
+                          </Link>
+                          <button
+                            className="pm-delete-event"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setEventToDelete({
+                              eventId: liveEvent.id,
+                              name: liveEvent.name,
+                              taskCount: liveEvent.jobs.length,
+                            })}
+                            aria-label={`Delete GIFF ${liveEvent.name}`}
+                          >
+                            Delete GIFF
+                          </button>
+                        </div>
                       </header>
 
                       <div className="pm-event-progress" aria-label={`${progress}% complete`}>
@@ -369,11 +417,11 @@ export default function PmDashboard() {
                       <p className="pm-event-progress-copy">{completed} of {liveEvent.jobs.length} complete · {progress}%</p>
 
                       {liveEvent.jobs.length === 0 ? (
-                        <div className="pm-no-jobs">No jobs have been added to this event yet.</div>
+                        <div className="pm-no-jobs">No tasks have been added to this GIFF yet.</div>
                       ) : (
                         <>
                         <p className="pm-reorder-note">
-                          Drag jobs into the running order. It saves automatically.
+                          Drag tasks into the running order. It saves automatically.
                           {reorderingEventId === liveEvent.id && <span role="status"> Saving…</span>}
                         </p>
                         <ul className="pm-job-list">
@@ -421,7 +469,7 @@ export default function PmDashboard() {
                                   jobId: job.id,
                                   title: job.title,
                                 })}
-                                aria-label={`Delete ${job.title} from ${liveEvent.name}`}
+                                aria-label={`Delete task ${job.title} from ${liveEvent.name}`}
                               >
                                 Delete
                               </button>
@@ -440,7 +488,7 @@ export default function PmDashboard() {
       </section>
 
       <footer>
-        <span><b>STORM</b> / SHIFTLINE</span>
+        <span><b>STORM</b> / GIFF</span>
         <p>Protected PM operations.</p>
       </footer>
 
@@ -448,13 +496,32 @@ export default function PmDashboard() {
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setJobToDelete(null)}>
           <section className="modal pm-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-job-title" onMouseDown={(event) => event.stopPropagation()}>
             <button className="modal-close" type="button" onClick={() => setJobToDelete(null)} aria-label="Close">×</button>
-            <p className="eyebrow">DELETE JOB</p>
-            <h2 id="delete-job-title">Remove this job?</h2>
+            <p className="eyebrow">DELETE TASK</p>
+            <h2 id="delete-job-title">Remove this task?</h2>
             <p><strong>{jobToDelete.title}</strong> will be permanently removed from {jobToDelete.eventName}.</p>
             <div className="pm-delete-actions">
-              <button className="pm-cancel-delete" type="button" onClick={() => setJobToDelete(null)} disabled={busy}>Keep job</button>
+              <button className="pm-cancel-delete" type="button" onClick={() => setJobToDelete(null)} disabled={busy}>Keep task</button>
               <button className="pm-confirm-delete" type="button" onClick={deleteJob} disabled={busy}>
-                {busy ? "Deleting…" : "Delete job"}
+                {busy ? "Deleting…" : "Delete task"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {eventToDelete && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setEventToDelete(null)}>
+          <section className="modal pm-delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-event-title" onMouseDown={(event) => event.stopPropagation()}>
+            <button className="modal-close" type="button" onClick={() => setEventToDelete(null)} aria-label="Close">×</button>
+            <p className="eyebrow">DELETE GIFF</p>
+            <h2 id="delete-event-title">Delete this GIFF?</h2>
+            <p>
+              <strong>{eventToDelete.name}</strong> and {eventToDelete.taskCount === 0 ? "its empty task list" : eventToDelete.taskCount === 1 ? "its 1 task" : `all ${eventToDelete.taskCount} tasks`} will be permanently removed.
+            </p>
+            <div className="pm-delete-actions">
+              <button className="pm-cancel-delete" type="button" onClick={() => setEventToDelete(null)} disabled={busy}>Keep GIFF</button>
+              <button className="pm-confirm-delete" type="button" onClick={deleteGiff} disabled={busy}>
+                {busy ? "Deleting…" : "Delete GIFF"}
               </button>
             </div>
           </section>
