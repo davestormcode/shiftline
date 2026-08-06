@@ -78,6 +78,10 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(pmDashboard, /Delete GIFF/);
   assert.match(pmDashboard, /Drag tasks into the running order/);
   assert.match(pmDashboard, /draggable/);
+  assert.match(pmDashboard, /expandedEventIds/);
+  assert.match(pmDashboard, /aria-expanded=\{isExpanded\}/);
+  assert.match(pmDashboard, /hidden=\{!isExpanded\}/);
+  assert.match(pmDashboard, /Show tasks/);
   assert.doesNotMatch(`${layout}\n${board}\n${pmDashboard}`, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
 

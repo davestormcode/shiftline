@@ -69,6 +69,7 @@ export default function PmDashboard() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [configured, setConfigured] = useState(true);
   const [events, setEvents] = useState<ManagedEvent[]>([]);
+  const [expandedEventIds, setExpandedEventIds] = useState<Set<string>>(() => new Set());
   const [accessCode, setAccessCode] = useState("");
   const [newGiffName, setNewGiffName] = useState("");
   const [newGiffPmName, setNewGiffPmName] = useState("");
@@ -160,6 +161,7 @@ export default function PmDashboard() {
       );
       setAuthenticated(false);
       setEvents([]);
+      setExpandedEventIds(new Set());
       setNewGiffName("");
       setNewGiffPmName("");
       setJobToDelete(null);
@@ -170,6 +172,15 @@ export default function PmDashboard() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function toggleEventTasks(eventId: string) {
+    setExpandedEventIds((currentIds) => {
+      const nextIds = new Set(currentIds);
+      if (nextIds.has(eventId)) nextIds.delete(eventId);
+      else nextIds.add(eventId);
+      return nextIds;
+    });
   }
 
   async function createGiff(event: FormEvent) {
@@ -445,17 +456,34 @@ export default function PmDashboard() {
                   const progress = liveEvent.jobs.length
                     ? Math.round((completed / liveEvent.jobs.length) * 100)
                     : 0;
+                  const isExpanded = expandedEventIds.has(liveEvent.id);
+                  const detailsId = `pm-event-details-${liveEvent.id}`;
 
                   return (
-                    <article className="pm-event-card" key={liveEvent.id}>
+                    <article className={`pm-event-card ${isExpanded ? "is-expanded" : ""}`} key={liveEvent.id}>
                       <header>
-                        <div>
-                          <p className="pm-event-date">
-                            Opened {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(liveEvent.createdAt))}
-                          </p>
-                          <h2>{liveEvent.name}</h2>
-                          <p className="pm-event-owner">PM: {liveEvent.pmName || "Not assigned"}</p>
-                        </div>
+                        <button
+                          className="pm-event-toggle"
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-controls={detailsId}
+                          onClick={() => toggleEventTasks(liveEvent.id)}
+                        >
+                          <span className="pm-event-toggle-copy">
+                            <span className="pm-event-date">
+                              Opened {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(liveEvent.createdAt))}
+                            </span>
+                            <span className="pm-event-name">{liveEvent.name}</span>
+                            <span className="pm-event-owner">PM: {liveEvent.pmName || "Not assigned"}</span>
+                          </span>
+                          <span className="pm-event-toggle-meta">
+                            <span>{completed} of {liveEvent.jobs.length} complete · {progress}%</span>
+                            <span className="pm-event-toggle-action">
+                              {isExpanded ? "Hide tasks" : "Show tasks"}
+                              <span className="pm-event-toggle-icon" aria-hidden="true">+</span>
+                            </span>
+                          </span>
+                        </button>
                         <div className="pm-event-actions">
                           <Link className="pm-open-board" href={`/events/${liveEvent.id}`}>
                             Open GIFF <span aria-hidden="true">↗</span>
@@ -476,73 +504,75 @@ export default function PmDashboard() {
                         </div>
                       </header>
 
-                      <div className="pm-event-progress" aria-label={`${progress}% complete`}>
-                        <span style={{ width: `${progress}%` }} />
-                      </div>
-                      <p className="pm-event-progress-copy">{completed} of {liveEvent.jobs.length} complete · {progress}%</p>
+                      <div className="pm-event-details" id={detailsId} hidden={!isExpanded}>
+                        <div className="pm-event-progress" aria-label={`${progress}% complete`}>
+                          <span style={{ width: `${progress}%` }} />
+                        </div>
+                        <p className="pm-event-progress-copy">{completed} of {liveEvent.jobs.length} complete · {progress}%</p>
 
-                      {liveEvent.jobs.length === 0 ? (
-                        <div className="pm-no-jobs">No tasks have been added to this GIFF yet.</div>
-                      ) : (
-                        <>
-                        <p className="pm-reorder-note">
-                          Drag tasks into the running order. It saves automatically.
-                          {reorderingEventId === liveEvent.id && <span role="status"> Saving…</span>}
-                        </p>
-                        <ul className="pm-job-list">
-                          {liveEvent.jobs.map((job) => (
-                            <li
-                              key={job.id}
-                              className={`${job.done ? "is-done" : ""} ${draggedJob?.jobId === job.id ? "is-dragging" : ""} ${dragOverJobId === job.id ? "is-drag-over" : ""}`}
-                              draggable={!busy && !reorderingEventId}
-                              onDragStart={(event) => startDragging(event, liveEvent.id, job.id)}
-                              onDragOver={(event) => dragOver(event, liveEvent.id, job.id)}
-                              onDragLeave={() => setDragOverJobId((current) => current === job.id ? null : current)}
-                              onDrop={(event) => dropJob(event, liveEvent.id, job.id)}
-                              onDragEnd={() => {
-                                setDraggedJob(null);
-                                setDragOverJobId(null);
-                              }}
-                            >
-                              <button
-                                className="pm-drag-handle"
-                                type="button"
-                                disabled={busy || Boolean(reorderingEventId)}
-                                onKeyDown={(event) => moveJobWithKeyboard(event, liveEvent.id, job.id, liveEvent.jobs)}
-                                aria-label={`Reorder ${job.title}. Use the up and down arrow keys, or drag.`}
-                                title="Drag to reorder"
-                              >
-                                <span aria-hidden="true">⠿</span>
-                              </button>
-                              <span className={`pm-job-priority priority-badge-${job.priority}`}>
-                                {priorityLabels[job.priority]}
-                              </span>
-                              <div className="pm-job-copy">
-                                <strong>{job.title}</strong>
-                                <span>
-                                  {job.assignee ? `Assigned to ${job.assignee}` : "Unassigned"}
-                                  {job.done ? ` · Completed${job.completedBy ? ` by ${job.completedBy}` : ""}` : " · Needs doing"}
-                                </span>
-                              </div>
-                              <button
-                                className="pm-delete-job"
-                                type="button"
-                                disabled={busy}
-                                onClick={() => setJobToDelete({
-                                  eventId: liveEvent.id,
-                                  eventName: liveEvent.name,
-                                  jobId: job.id,
-                                  title: job.title,
-                                })}
-                                aria-label={`Delete task ${job.title} from ${liveEvent.name}`}
-                              >
-                                Delete
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                        </>
-                      )}
+                        {liveEvent.jobs.length === 0 ? (
+                          <div className="pm-no-jobs">No tasks have been added to this GIFF yet.</div>
+                        ) : (
+                          <>
+                            <p className="pm-reorder-note">
+                              Drag tasks into the running order. It saves automatically.
+                              {reorderingEventId === liveEvent.id && <span role="status"> Saving…</span>}
+                            </p>
+                            <ul className="pm-job-list">
+                              {liveEvent.jobs.map((job) => (
+                                <li
+                                  key={job.id}
+                                  className={`${job.done ? "is-done" : ""} ${draggedJob?.jobId === job.id ? "is-dragging" : ""} ${dragOverJobId === job.id ? "is-drag-over" : ""}`}
+                                  draggable={!busy && !reorderingEventId}
+                                  onDragStart={(event) => startDragging(event, liveEvent.id, job.id)}
+                                  onDragOver={(event) => dragOver(event, liveEvent.id, job.id)}
+                                  onDragLeave={() => setDragOverJobId((current) => current === job.id ? null : current)}
+                                  onDrop={(event) => dropJob(event, liveEvent.id, job.id)}
+                                  onDragEnd={() => {
+                                    setDraggedJob(null);
+                                    setDragOverJobId(null);
+                                  }}
+                                >
+                                  <button
+                                    className="pm-drag-handle"
+                                    type="button"
+                                    disabled={busy || Boolean(reorderingEventId)}
+                                    onKeyDown={(event) => moveJobWithKeyboard(event, liveEvent.id, job.id, liveEvent.jobs)}
+                                    aria-label={`Reorder ${job.title}. Use the up and down arrow keys, or drag.`}
+                                    title="Drag to reorder"
+                                  >
+                                    <span aria-hidden="true">⠿</span>
+                                  </button>
+                                  <span className={`pm-job-priority priority-badge-${job.priority}`}>
+                                    {priorityLabels[job.priority]}
+                                  </span>
+                                  <div className="pm-job-copy">
+                                    <strong>{job.title}</strong>
+                                    <span>
+                                      {job.assignee ? `Assigned to ${job.assignee}` : "Unassigned"}
+                                      {job.done ? ` · Completed${job.completedBy ? ` by ${job.completedBy}` : ""}` : " · Needs doing"}
+                                    </span>
+                                  </div>
+                                  <button
+                                    className="pm-delete-job"
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setJobToDelete({
+                                      eventId: liveEvent.id,
+                                      eventName: liveEvent.name,
+                                      jobId: job.id,
+                                      title: job.title,
+                                    })}
+                                    aria-label={`Delete task ${job.title} from ${liveEvent.name}`}
+                                  >
+                                    Delete
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+                      </div>
                     </article>
                   );
                 })}
