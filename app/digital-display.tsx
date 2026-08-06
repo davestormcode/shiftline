@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 
 type JobPriority = "high" | "normal" | "low";
 
@@ -31,6 +32,7 @@ type DisplayResponse = {
 
 type DigitalDisplayProps = {
   eventId: string;
+  crewUrl: string;
 };
 
 const priorityLabels: Record<JobPriority, string> = {
@@ -39,7 +41,7 @@ const priorityLabels: Record<JobPriority, string> = {
   low: "Low priority",
 };
 
-const tasksPerPage = 5;
+const tasksPerPage = 9;
 
 function DisplayBrand() {
   return (
@@ -51,7 +53,7 @@ function DisplayBrand() {
   );
 }
 
-export default function DigitalDisplay({ eventId }: DigitalDisplayProps) {
+export default function DigitalDisplay({ eventId, crewUrl }: DigitalDisplayProps) {
   const [displayEvent, setDisplayEvent] = useState<DisplayEvent | null>(null);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
@@ -165,22 +167,39 @@ export default function DigitalDisplay({ eventId }: DigitalDisplayProps) {
           </div>
         </header>
 
-        <section className="digital-display-title">
-          <p className="display-eyebrow">LIVE STORM GIFF</p>
-          <h1>{displayEvent.name}</h1>
-          <p>PM: {displayEvent.pmName || "Not assigned"}</p>
-        </section>
-
-        <section className="digital-display-progress" aria-label={`${progress}% of tasks complete`}>
+        <div className="digital-display-summary">
           <div>
-            <p>Team progress</p>
-            <strong>{total ? `${completed} of ${total} tasks done` : "Ready for the first task"}</strong>
+            <section className="digital-display-title">
+              <p className="display-eyebrow">LIVE STORM GIFF</p>
+              <h1>{displayEvent.name}</h1>
+              <p>PM: {displayEvent.pmName || "Not assigned"}</p>
+            </section>
+
+            <section className="digital-display-progress" aria-label={`${progress}% of tasks complete`}>
+              <div>
+                <p>Team progress</p>
+                <strong>{total ? `${completed} of ${total} tasks done` : "Ready for the first task"}</strong>
+              </div>
+              <span>{progress}%</span>
+              <div className="display-progress-track" aria-hidden="true">
+                <i style={{ width: `${progress}%` }} />
+              </div>
+            </section>
           </div>
-          <span>{progress}%</span>
-          <div className="display-progress-track" aria-hidden="true">
-            <i style={{ width: `${progress}%` }} />
-          </div>
-        </section>
+
+          <aside className="display-crew-qr" aria-label="Crew link QR code">
+            <QRCodeSVG
+              className="display-crew-qr-code"
+              level="M"
+              marginSize={4}
+              size={192}
+              title={`Open the crew link for ${displayEvent.name}`}
+              value={crewUrl}
+            />
+            <strong>Scan to update</strong>
+            <span>Crew link</span>
+          </aside>
+        </div>
 
         <section className="digital-running-order">
           <header>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import DigitalDisplay from "../../../digital-display";
 
 type DigitalDisplayPageProps = {
@@ -12,5 +13,10 @@ export const metadata: Metadata = {
 
 export default async function DigitalDisplayPage({ params }: DigitalDisplayPageProps) {
   const { eventId } = await params;
-  return <DigitalDisplay key={eventId} eventId={eventId} />;
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host") ?? "localhost:3000";
+  const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const crewUrl = `${protocol}://${host}/events/${eventId}`;
+
+  return <DigitalDisplay key={eventId} crewUrl={crewUrl} eventId={eventId} />;
 }

@@ -40,13 +40,19 @@ test("includes the finished STORM GIFF app shell, PM area, display, and metadata
   assert.match(board, /Undo this completion/);
   assert.match(board, /Undo completion/);
   assert.match(board, /PM dashboard/);
-  assert.match(digitalDisplay, /tasksPerPage = 5/);
+  assert.match(digitalDisplay, /tasksPerPage = 9/);
+  assert.match(digitalDisplay, /QRCodeSVG/);
+  assert.match(digitalDisplay, /Crew link QR code/);
+  assert.match(digitalDisplay, /Scan to update/);
+  assert.match(digitalDisplay, /marginSize=\{4\}/);
   assert.match(digitalDisplay, /8_000/);
   assert.match(digitalDisplay, /Task page/);
   assert.match(digitalDisplay, /10_000/);
   assert.match(digitalDisplay, /Live output · updates every 10 seconds/);
   assert.doesNotMatch(digitalDisplay, /Recently completed/);
   assert.match(digitalDisplayPage, /DigitalDisplay/);
+  assert.match(digitalDisplayPage, /crewUrl/);
+  assert.match(digitalDisplayPage, /headers\(\)/);
   assert.match(digitalDisplayPage, /index: false/);
   assert.match(pmPage, /PmDashboard/);
   assert.match(pmDashboard, /Live GIFFs/);
@@ -75,6 +81,7 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
 
   assert.match(database, /DATABASE_URL/);
   assert.match(packageJson, /"@neondatabase\/serverless"/);
+  assert.match(packageJson, /"qrcode\.react"/);
   assert.match(schema, /pgTable/);
   assert.match(schema, /events/);
   assert.match(schema, /jobs/);
