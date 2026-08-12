@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 test("includes the finished STORM GIFF app shell, PM area, display, metadata, and genuine brand system", async () => {
-  const [layout, openGraphImage, board, digitalDisplay, digitalDisplayPage, pmPage, pmDashboard, styles, stormBrand, stormLogo] = await Promise.all([
+  const [layout, openGraphImage, board, digitalDisplay, digitalDisplayPage, pmPage, pmDashboard, styles, stormBrand, stormLogo, themeToggle] = await Promise.all([
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/opengraph-image.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/shift-board.tsx", import.meta.url), "utf8"),
@@ -14,6 +14,7 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(new URL("../app/storm-brand.tsx", import.meta.url), "utf8"),
     readFile(new URL("../public/storm-logo.svg", import.meta.url), "utf8"),
+    readFile(new URL("../app/theme-toggle.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(layout, /STORM GIFF — Site tasks\. Clear owners\. Nothing forgotten\./i);
@@ -23,17 +24,21 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(openGraphImage, /#141414/);
   assert.match(openGraphImage, /#c40014/);
   assert.match(openGraphImage, /Site tasks\. Clear owners\./);
-  assert.match(layout, /Bebas_Neue/);
-  assert.match(layout, /Inter/);
-  assert.match(layout, /Manrope/);
+  assert.match(layout, /storm-giff-theme/);
+  assert.match(layout, /beforeInteractive/);
   assert.match(stormBrand, /next\/image/);
   assert.match(stormBrand, /\/storm-logo\.svg/);
   assert.match(stormLogo, /viewBox="0 0 543\.9 127\.4"/);
   assert.match(stormLogo, /#ac1f23/);
-  assert.match(styles, /--font-display: var\(--font-bebas-neue\)/);
-  assert.match(styles, /--storm-black: #141414/);
-  assert.match(styles, /--storm-red: #c40014/);
-  assert.doesNotMatch(styles, /linear-gradient/);
+  assert.match(styles, /--font-body: Arial, Helvetica, sans-serif/);
+  assert.match(styles, /--font-mono: ui-monospace/);
+  assert.match(styles, /--storm-black: #17191a/);
+  assert.match(styles, /--storm-red: #ac1f23/);
+  assert.match(styles, /STORM platform alignment/);
+  assert.match(themeToggle, /storm-giff-theme:v1/);
+  assert.match(themeToggle, /prefers-color-scheme: dark/);
+  assert.match(board, /ThemeToggle/);
+  assert.match(pmDashboard, /ThemeToggle/);
   assert.match(board, /STORM/);
   assert.match(board, /GIFF/);
   assert.match(board, /Open PM control room/);

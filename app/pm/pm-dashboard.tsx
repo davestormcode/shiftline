@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { DragEvent, FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import StormBrand from "../storm-brand";
+import ThemeToggle from "../theme-toggle";
 
 type JobPriority = "high" | "normal" | "low";
 
@@ -347,6 +348,7 @@ export default function PmDashboard() {
         </Link>
         <p className="topbar-title">PM control room</p>
         <div className="top-actions">
+          <ThemeToggle />
           {authenticated && (
             <button className="share-button" type="button" onClick={signOut} disabled={busy}>
               Sign out

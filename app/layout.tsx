@@ -1,26 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Bebas_Neue, Inter, Manrope } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const bebasNeue = Bebas_Neue({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-bebas-neue",
-  display: "swap",
-});
-
-const manrope = Manrope({
-  subsets: ["latin"],
-  variable: "--font-manrope",
-  display: "swap",
-});
+const themeBootScript = `try{var key="storm-giff-theme:v1";var saved=localStorage.getItem(key);var theme=saved==="light"||saved==="dark"?saved:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme}catch(e){}`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
@@ -47,13 +30,18 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#141414",
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#ac1f23",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${bebasNeue.variable} ${manrope.variable}`}>
-      <body>{children}</body>
+    <html lang="en-GB" suppressHydrationWarning>
+      <body>
+        <Script id="storm-giff-theme" strategy="beforeInteractive">{themeBootScript}</Script>
+        {children}
+      </body>
     </html>
   );
 }

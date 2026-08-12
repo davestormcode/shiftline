@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import StormBrand from "./storm-brand";
+import ThemeToggle from "./theme-toggle";
 
 type JobPriority = "high" | "normal" | "low";
 
@@ -245,6 +246,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
         </Link>
         <p className="topbar-title">Site operations, finished properly.</p>
         <div className="top-actions">
+          <ThemeToggle />
           {boardEvent && (
             <a
               className="aat-hotspot"
