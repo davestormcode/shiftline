@@ -2,10 +2,12 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import AccessibleModal from "./accessible-modal";
 import StormBrand from "./storm-brand";
 import ThemeToggle from "./theme-toggle";
 
 type JobPriority = "high" | "normal" | "low";
+type JobStatus = "needs_doing" | "blocked" | "done";
 
 type Job = {
   id: string;
@@ -13,9 +15,12 @@ type Job = {
   details: string;
   priority: JobPriority;
   assignee: string | null;
+  status: JobStatus;
+  blockedReason: string;
   done: boolean;
   completedBy: string | null;
   completedAt: string | null;
+  updatedAt: string;
   createdAt: string;
 };
 
@@ -23,6 +28,10 @@ type ShiftEvent = {
   id: string;
   name: string;
   pmName: string;
+  departureAt: string | null;
+  archived: boolean;
+  archivedAt: string | null;
+  updatedAt: string;
   createdAt: string;
   jobs: Job[];
 };
@@ -30,6 +39,7 @@ type ShiftEvent = {
 type BoardResponse = {
   event?: ShiftEvent;
   error?: string;
+  announcement?: string;
 };
 
 type ShiftBoardProps = {
@@ -95,37 +105,64 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   const [jobAssignee, setJobAssignee] = useState("");
   const [completingJob, setCompletingJob] = useState<Job | null>(null);
   const [jobToReopen, setJobToReopen] = useState<Job | null>(null);
+  const [jobToBlock, setJobToBlock] = useState<Job | null>(null);
+  const [blockedReason, setBlockedReason] = useState("");
   const [initials, setInitials] = useState("");
   const [copiedLink, setCopiedLink] = useState<"crew" | "display" | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const initialsInputRef = useRef<HTMLInputElement>(null);
   const completionAudioRef = useRef<AudioContext | null>(null);
+  const skipRefreshRef = useRef(false);
+  const currentVersionRef = useRef("");
+
+  useEffect(() => {
+    skipRefreshRef.current = busy || Boolean(completingJob) || Boolean(jobToReopen) || Boolean(jobToBlock)
+      || Boolean(jobTitle || jobDetails || jobAssignee);
+  }, [busy, completingJob, jobAssignee, jobDetails, jobTitle, jobToBlock, jobToReopen]);
 
   useEffect(() => {
     if (!eventId) return;
+    const boardId = eventId;
 
     const controller = new AbortController();
+    let pending = false;
 
-    fetch(`/api/board?eventId=${encodeURIComponent(eventId)}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
+    async function refresh(initial = false) {
+      if (pending || (!initial && (document.hidden || skipRefreshRef.current))) return;
+      pending = true;
+      try {
+        const response = await fetch(`/api/board?eventId=${encodeURIComponent(boardId)}`, { cache: "no-store", signal: controller.signal });
         const data = (await response.json()) as BoardResponse;
         if (!response.ok) {
           setMissingEvent(response.status === 404);
           throw new Error(data.error || "Please try again.");
         }
-        setBoardEvent(data.event ?? null);
+        const nextEvent = data.event ?? null;
+        const nextVersion = nextEvent ? `${nextEvent.updatedAt}:${nextEvent.jobs.map((job) => `${job.id}:${job.updatedAt}`).join("|")}` : "";
+        if (!initial && currentVersionRef.current && nextVersion !== currentVersionRef.current) {
+          setAnnouncement("Live GIFF updated from another device.");
+        }
+        currentVersionRef.current = nextVersion;
+        setBoardEvent(nextEvent);
+        setMissingEvent(false);
         setError("");
-      })
-      .catch((reason: Error) => {
-        if (reason.name !== "AbortError") setError(reason.message);
-      })
-      .finally(() => {
+      } catch (reason) {
+        if (reason instanceof Error && reason.name !== "AbortError") setError(reason.message);
+      } finally {
         if (!controller.signal.aborted) setLoading(false);
-      });
+        pending = false;
+      }
+    }
 
-    return () => controller.abort();
+    void refresh(true);
+    const timer = window.setInterval(() => void refresh(), 7_500);
+    const onVisibility = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [eventId]);
 
   useEffect(() => {
@@ -143,7 +180,11 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   const progress = total ? Math.round((completed / total) * 100) : 0;
 
   function accept(data: BoardResponse) {
-    if (data.event) setBoardEvent(data.event);
+    if (data.event) {
+      setBoardEvent(data.event);
+      currentVersionRef.current = `${data.event.updatedAt}:${data.event.jobs.map((job) => `${job.id}:${job.updatedAt}`).join("|")}`;
+    }
+    if (data.announcement) setAnnouncement(data.announcement);
     setError("");
   }
 
@@ -225,6 +266,27 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
     }
   }
 
+  async function blockJob(event: FormEvent) {
+    event.preventDefault();
+    if (!boardEvent || !jobToBlock) return;
+    setBusy(true);
+    try {
+      accept(await updateBoard({ action: "blockJob", eventId: boardEvent.id, jobId: jobToBlock.id, blockedReason }));
+      setJobToBlock(null);
+      setBlockedReason("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Please try again.");
+    } finally { setBusy(false); }
+  }
+
+  async function unblockJob(job: Job) {
+    if (!boardEvent) return;
+    setBusy(true);
+    try { accept(await updateBoard({ action: "unblockJob", eventId: boardEvent.id, jobId: job.id })); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Please try again."); }
+    finally { setBusy(false); }
+  }
+
   async function copyEventLink(kind: "crew" | "display" = "crew") {
     if (!boardEvent) return;
     try {
@@ -232,14 +294,32 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       const url = `${window.location.origin}/events/${boardEvent.id}${suffix}`;
       await navigator.clipboard.writeText(url);
       setCopiedLink(kind);
+      setAnnouncement(`${kind === "crew" ? "Crew" : "Digital display"} link copied.`);
       window.setTimeout(() => setCopiedLink(null), 2200);
     } catch {
       setError("Copy didn’t work. Select the address in your browser instead.");
     }
   }
 
+  async function shareCrewLink() {
+    if (!boardEvent) return;
+    const url = `${window.location.origin}/events/${boardEvent.id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `STORM GIFF — ${boardEvent.name}`, text: "Open the crew task board", url });
+        setAnnouncement("Crew link shared.");
+        return;
+      } catch (reason) {
+        if (reason instanceof Error && reason.name === "AbortError") return;
+      }
+    }
+    await copyEventLink("crew");
+  }
+
   return (
     <main className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
       <header className="topbar">
         <Link className="brand" href="/" aria-label="STORM GIFF home">
           <StormBrand />
@@ -261,14 +341,14 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
             PM dashboard
           </Link>
           {boardEvent && (
-            <button className="share-button" type="button" onClick={() => copyEventLink("crew")}>
-              {copiedLink === "crew" ? "Link copied" : "Share GIFF"}
+            <button className="share-button crew-share-button" type="button" onClick={shareCrewLink}>
+              <span aria-hidden="true">↗</span><span>{copiedLink === "crew" ? "Copied" : "Share"}</span>
             </button>
           )}
         </div>
       </header>
 
-      <section className="workspace" id="top">
+      <section className="workspace" id="main-content" tabIndex={-1}>
         {error && !missingEvent && (
           <div className="error-banner" role="alert">
             <span>{error}</span>
@@ -311,7 +391,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
           <>
             <section className="event-heading">
               <div>
-                <p className="eyebrow">LIVE STORM GIFF</p>
+                <p className="eyebrow">{boardEvent.archived ? "ARCHIVED STORM GIFF" : "LIVE STORM GIFF"}</p>
                 <h1 title={boardEvent.name}>{boardEvent.name}</h1>
               </div>
               <div className="event-heading-meta">
@@ -321,6 +401,13 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 <p className="giff-pm-owner">PM: {boardEvent.pmName || "Not assigned"}</p>
               </div>
             </section>
+
+            {boardEvent.archived && (
+              <div className="archive-banner" role="status">
+                <strong>Archived GIFF</strong>
+                <span>This private link is read-only. Ask the PM to restore it before making changes.</span>
+              </div>
+            )}
 
             <section className={`progress-card progress-${progress}`} aria-label={`${progress}% of tasks complete`}>
               <div className="progress-copy">
@@ -357,13 +444,13 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 ) : (
                   <ol className="job-list">
                     {boardEvent.jobs.map((job, index) => (
-                      <li className={`job-card priority-${job.priority} ${job.done ? "is-done" : ""}`} key={job.id}>
+                      <li className={`job-card priority-${job.priority} ${job.done ? "is-done" : ""} ${job.status === "blocked" ? "is-blocked" : ""}`} key={job.id}>
                         <button
                           className="job-card-action"
                           type="button"
                           onClick={() => job.done ? setJobToReopen(job) : setCompletingJob(job)}
-                          aria-label={job.done ? `Review completion for ${job.title}` : `Complete ${job.title}`}
-                          disabled={busy}
+                          aria-label={job.done ? `Review completion for ${job.title}` : `Complete ${job.title}${job.status === "blocked" ? ", currently blocked" : ""}`}
+                          disabled={busy || boardEvent.archived}
                         >
                           <span className="job-check" aria-hidden="true">
                             {job.done ? "✓" : String(index + 1).padStart(2, "0")}
@@ -383,6 +470,8 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                                 <span className="initials-badge">{job.completedBy}</span>
                                 <small>Done</small>
                               </>
+                            ) : job.status === "blocked" ? (
+                              <span className="blocked-label">Blocked</span>
                             ) : (
                               <span className="open-label">Needs doing</span>
                             )}
@@ -394,6 +483,16 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                             <p>{job.details}</p>
                           </details>
                         )}
+                        {job.status === "blocked" && job.blockedReason && <p className="blocked-reason"><strong>Blocked:</strong> {job.blockedReason}</p>}
+                        {!job.done && !boardEvent.archived && (
+                          <div className="job-state-actions">
+                            {job.status === "blocked" ? (
+                              <button type="button" onClick={() => void unblockJob(job)} disabled={busy}>Return to Needs doing</button>
+                            ) : (
+                              <button type="button" onClick={() => { setJobToBlock(job); setBlockedReason(""); }} disabled={busy}>Mark blocked</button>
+                            )}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -403,7 +502,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
               <aside className="pm-panel" id="add-task">
                 <div className="pm-label"><span>PM</span> tools</div>
                 <h2>Add a task</h2>
-                <p>Set the owner and priority so the crew knows what comes first.</p>
+                <p>{boardEvent.archived ? "This archived GIFF is read-only." : "Set the owner and priority so the crew knows what comes first."}</p>
                 <form onSubmit={createJob}>
                   <label htmlFor="job-title">Task</label>
                   <input
@@ -412,7 +511,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                     onChange={(event) => setJobTitle(event.target.value)}
                     placeholder="e.g. Clear the loading bay"
                     maxLength={140}
-                    disabled={busy}
+                    disabled={busy || boardEvent.archived}
                   />
                   <div className="form-row">
                     <div>
@@ -423,7 +522,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                         onChange={(event) => setJobAssignee(event.target.value)}
                         placeholder="Name or team"
                         maxLength={80}
-                        disabled={busy}
+                        disabled={busy || boardEvent.archived}
                       />
                     </div>
                     <div>
@@ -432,7 +531,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                         id="job-priority"
                         value={jobPriority}
                         onChange={(event) => setJobPriority(event.target.value as JobPriority)}
-                        disabled={busy}
+                        disabled={busy || boardEvent.archived}
                       >
                         <option value="high">High</option>
                         <option value="normal">Standard</option>
@@ -448,16 +547,16 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                     placeholder="Add location, timing or anything the team needs to know."
                     maxLength={1200}
                     rows={5}
-                    disabled={busy}
+                    disabled={busy || boardEvent.archived}
                   />
-                  <button className="primary-button" type="submit" disabled={busy || !jobTitle.trim()}>
+                  <button className="primary-button" type="submit" disabled={busy || boardEvent.archived || !jobTitle.trim()}>
                     {busy ? "Adding…" : "Add to the line"} <span aria-hidden="true">→</span>
                   </button>
                 </form>
               </aside>
             </div>
 
-            <div className="event-access-stack event-access-footer" aria-label="GIFF links">
+            <div className="event-access-stack event-access-footer" role="group" aria-label="GIFF links">
               <section className="event-access-bar" aria-label="Crew link">
                 <div>
                   <span className="access-icon" aria-hidden="true">↗</span>
@@ -487,8 +586,7 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       </footer>
 
       {completingJob && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={() => setCompletingJob(null)}>
-          <section className="modal completion-modal" role="dialog" aria-modal="true" aria-labelledby="complete-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+        <AccessibleModal labelledBy="complete-modal-title" className="completion-modal" onClose={() => setCompletingJob(null)}>
             <button className="modal-close" type="button" onClick={() => setCompletingJob(null)} aria-label="Close">×</button>
             <span className="complete-icon" aria-hidden="true">✓</span>
             <p className="eyebrow">TASK COMPLETE</p>
@@ -511,13 +609,11 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 {busy ? "Saving…" : "Mark as done"} <span aria-hidden="true">→</span>
               </button>
             </form>
-          </section>
-        </div>
+        </AccessibleModal>
       )}
 
       {jobToReopen && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={() => setJobToReopen(null)}>
-          <section className="modal reopen-modal" role="dialog" aria-modal="true" aria-labelledby="reopen-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+        <AccessibleModal labelledBy="reopen-modal-title" className="reopen-modal" onClose={() => setJobToReopen(null)}>
             <button className="modal-close" type="button" onClick={() => setJobToReopen(null)} aria-label="Close">×</button>
             <p className="eyebrow">COMPLETED TASK</p>
             <h2 id="reopen-modal-title">Undo this completion?</h2>
@@ -528,8 +624,21 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                 {busy ? "Reopening…" : "Undo completion"}
               </button>
             </div>
-          </section>
-        </div>
+        </AccessibleModal>
+      )}
+
+      {jobToBlock && (
+        <AccessibleModal labelledBy="block-modal-title" className="block-modal" onClose={() => setJobToBlock(null)}>
+          <button className="modal-close" type="button" onClick={() => setJobToBlock(null)} aria-label="Close">×</button>
+          <p className="eyebrow">BLOCK TASK</p>
+          <h2 id="block-modal-title">What is stopping this task?</h2>
+          <p><strong>{jobToBlock.title}</strong> will stay visible as unfinished work.</p>
+          <form onSubmit={blockJob}>
+            <label htmlFor="blocked-reason">Blocked reason <span>optional</span></label>
+            <input id="blocked-reason" value={blockedReason} onChange={(event) => setBlockedReason(event.target.value)} maxLength={240} placeholder="e.g. Waiting for power" />
+            <button className="confirmation-primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Mark blocked"}</button>
+          </form>
+        </AccessibleModal>
       )}
     </main>
   );

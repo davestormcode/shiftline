@@ -6,7 +6,7 @@ type StormBrandProps = {
 
 export default function StormBrand({ className = "" }: StormBrandProps) {
   return (
-    <span className={`storm-brand ${className}`.trim()} aria-label="STORM GIFF">
+    <span className={`storm-brand ${className}`.trim()} role="img" aria-label="STORM GIFF">
       <Image
         className="storm-brand-logo"
         src="/storm-logo.svg"

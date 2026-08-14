@@ -29,6 +29,13 @@
       "when": 1786003768750,
       "tag": "0003_real_screwball",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1786622400000,
+      "tag": "0004_operational_recovery",
+      "breakpoints": true
     }
   ]
 }

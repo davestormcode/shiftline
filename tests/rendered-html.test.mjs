@@ -78,15 +78,19 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(pmDashboard, /Live GIFFs/);
   assert.match(pmDashboard, /Create a GIFF/);
   assert.match(pmDashboard, /htmlFor="new-giff-pm-name">PM name/);
-  assert.match(pmDashboard, /PM: \{liveEvent\.pmName/);
-  assert.match(pmDashboard, /Delete task/);
-  assert.match(pmDashboard, /Delete GIFF/);
+  assert.match(pmDashboard, /PM: \{managedEvent\.pmName/);
+  assert.match(pmDashboard, /Archive GIFF/);
+  assert.match(pmDashboard, /Delete permanently/);
+  assert.match(pmDashboard, /Edit task/);
+  assert.match(pmDashboard, /Edit GIFF/);
+  assert.match(pmDashboard, /Leave site at/);
+  assert.match(pmDashboard, /Recent activity/);
   assert.match(pmDashboard, /Drag tasks into the running order/);
   assert.match(pmDashboard, /draggable/);
   assert.match(pmDashboard, /expandedEventIds/);
-  assert.match(pmDashboard, /aria-expanded=\{isExpanded\}/);
-  assert.match(pmDashboard, /hidden=\{!isExpanded\}/);
-  assert.match(pmDashboard, /Show tasks/);
+  assert.match(pmDashboard, /aria-expanded=\{expanded\}/);
+  assert.match(pmDashboard, /hidden=\{!expanded\}/);
+  assert.match(pmDashboard, /Show controls/);
   assert.doesNotMatch(`${layout}\n${board}\n${pmDashboard}`, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
 
@@ -116,7 +120,7 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.match(page, /ShiftBoard/);
   assert.match(eventPage, /eventId/);
   assert.match(api, /WHERE event_id = \$\{eventId\}/);
-  assert.match(api, /done ASC/);
+  assert.match(api, /CASE WHEN status = 'done' THEN 1 ELSE 0 END ASC/);
   assert.match(api, /completed_at END DESC NULLS LAST/);
   assert.doesNotMatch(api, /createEvent/);
   assert.doesNotMatch(api, /SELECT id, name, created_at\s+FROM events\s+ORDER BY/i);
@@ -125,7 +129,7 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.match(pmApi, /deletedEventId/);
   assert.match(pmApi, /export async function PATCH/);
   assert.match(pmApi, /export async function POST/);
-  assert.match(pmApi, /INSERT INTO events \(id, name, pm_name\)/);
+  assert.match(pmApi, /INSERT INTO events \(id, name, pm_name, departure_at, updated_at\)/);
   assert.match(pmApi, /sort_order/);
   assert.match(pmApi, /completed_at END DESC NULLS LAST/);
   assert.match(pmApi, /hasPmSession/);
