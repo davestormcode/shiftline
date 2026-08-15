@@ -117,7 +117,7 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.match(schema, /assignee/);
   assert.match(schema, /pmName/);
   assert.match(schema, /sortOrder/);
-  assert.match(page, /ShiftBoard/);
+  assert.match(page, /LandingPage/);
   assert.match(eventPage, /eventId/);
   assert.match(api, /WHERE event_id = \$\{eventId\}/);
   assert.match(api, /CASE WHEN status = 'done' THEN 1 ELSE 0 END ASC/);
@@ -139,4 +139,20 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.match(envExample, /PM_ACCESS_CODE/);
   assert.doesNotMatch(packageJson, /vinext|wrangler|cloudflare/i);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
+});
+
+test("homepage opens on the STORM GIFF splash experience", async () => {
+  const [page, landing, styles] = await Promise.all([
+    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/landing-page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(page, /LandingPage/);
+  assert.match(landing, /Get the site/);
+  assert.match(landing, /Open PM control room/);
+  assert.match(landing, /Example live GIFF task board/);
+  assert.match(landing, /One shared view/);
+  assert.match(styles, /\.landing-hero/);
+  assert.match(styles, /prefers-reduced-motion/);
 });
