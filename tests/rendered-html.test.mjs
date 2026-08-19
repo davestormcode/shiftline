@@ -142,17 +142,24 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
 });
 
 test("homepage opens on the STORM GIFF splash experience", async () => {
-  const [page, landing, styles] = await Promise.all([
+  const [page, landing, splash, styles] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/landing-page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/site-splash.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   ]);
 
   assert.match(page, /LandingPage/);
-  assert.match(landing, /Get the site/);
+  assert.match(landing, /STORM<br \/>/);
+  assert.match(landing, /<em>GIFF<\/em>/);
   assert.match(landing, /Open PM control room/);
-  assert.match(landing, /Example live GIFF task board/);
+  assert.doesNotMatch(landing, /Example live GIFF task board|Show open|Clear the loading bay/);
   assert.match(landing, /One shared view/);
+  assert.match(landing, /SiteSplash/);
+  assert.match(splash, /Site task control/);
+  assert.match(splash, /data-testid="site-splash"/);
+  assert.match(styles, /\.giff-site-splash/);
+  assert.match(styles, /giff-splash-shell 1\.75s/);
   assert.match(styles, /\.landing-hero/);
   assert.match(styles, /prefers-reduced-motion/);
 });

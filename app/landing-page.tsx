@@ -1,16 +1,12 @@
 import Link from "next/link";
 import StormBrand from "./storm-brand";
+import SiteSplash from "./site-splash";
 import ThemeToggle from "./theme-toggle";
-
-const previewTasks = [
-  { number: "01", priority: "High priority", title: "Clear the loading bay", owner: "RY", state: "done" },
-  { number: "02", priority: "High priority", title: "Final lighting focus", owner: "LS", state: "live" },
-  { number: "03", priority: "Standard", title: "Dress client registration", owner: "AM", state: "queued" },
-] as const;
 
 export default function LandingPage() {
   return (
     <main className="landing-shell">
+      <SiteSplash />
       <a className="skip-link" href="#landing-main">Skip to content</a>
 
       <section className="landing-hero" id="landing-main" tabIndex={-1}>
@@ -30,12 +26,12 @@ export default function LandingPage() {
           </div>
         </header>
 
-        <div className="landing-hero-grid">
+        <div className="landing-hero-grid landing-hero-grid-simple">
           <div className="landing-copy">
             <p className="landing-kicker"><span>STORM</span> site task control</p>
             <h1>
-              Get the site<br />
-              <em>finished.</em>
+              STORM<br />
+              <em>GIFF</em>
             </h1>
             <p className="landing-intro">
               Site tasks. Clear owners. Nothing forgotten. One live running order that keeps every crew member moving.
@@ -48,49 +44,6 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="landing-board-wrap" aria-label="Example live GIFF task board">
-            <div className="landing-board-glow" aria-hidden="true" />
-            <section className="landing-board">
-              <header className="landing-board-header">
-                <div>
-                  <p>Live STORM GIFF</p>
-                  <h2>Show open</h2>
-                </div>
-                <div className="landing-board-pm">
-                  <span>PM</span>
-                  <strong>DA</strong>
-                </div>
-              </header>
-
-              <div className="landing-progress-copy">
-                <span>Team progress</span>
-                <strong>68%</strong>
-              </div>
-              <div className="landing-progress-track" aria-hidden="true">
-                <span />
-              </div>
-
-              <ol className="landing-task-list">
-                {previewTasks.map((task) => (
-                  <li className={`landing-task landing-task-${task.state}`} key={task.number}>
-                    <span className="landing-task-number" aria-hidden="true">
-                      {task.state === "done" ? "✓" : task.number}
-                    </span>
-                    <div>
-                      <p>{task.priority}</p>
-                      <h3>{task.title}</h3>
-                    </div>
-                    <span className="landing-task-owner" aria-label={`Assigned to ${task.owner}`}>{task.owner}</span>
-                  </li>
-                ))}
-              </ol>
-
-              <footer className="landing-board-footer">
-                <span><i aria-hidden="true" /> Live crew updates</span>
-                <strong>03 remaining</strong>
-              </footer>
-            </section>
-          </div>
         </div>
 
         <div className="landing-hero-foot">
