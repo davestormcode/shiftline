@@ -646,7 +646,7 @@ footer {
 .display-clock { display: grid; justify-items: end; }
 .display-clock strong { font-family: var(--font-ui); font-size: 2.1cqw; font-weight: 300; letter-spacing: -0.08cqw; line-height: 1; }
 .display-clock span { margin-top: 0.4cqw; color: rgba(255, 255, 255, 0.52); font-family: var(--font-ui); font-size: 0.75cqw; font-weight: 700; letter-spacing: 0.09cqw; text-transform: uppercase; }
-.digital-display-summary { display: grid; grid-template-columns: minmax(0, 1fr) 16.8cqw; gap: 2cqw; }
+.digital-display-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2cqw; }
 .digital-display-summary > div { min-width: 0; }
 .digital-display-title { margin-top: 2.2cqw; }
 .display-eyebrow { margin: 0 0 0.6cqw; color: var(--storm-red); font-family: var(--font-ui); font-size: 0.78cqw; font-weight: 800; letter-spacing: 0.16cqw; text-transform: uppercase; }
@@ -654,7 +654,7 @@ footer {
 .digital-display-title h1 { max-width: 73cqw; margin: 0; overflow: hidden; font-size: 5.45cqw; letter-spacing: 0; line-height: 0.88; text-overflow: ellipsis; white-space: nowrap; }
 .digital-display-title h1::before { content: ""; width: 5cqw; height: 0.42cqw; margin-bottom: 0.8cqw; display: block; background: var(--storm-red); }
 .digital-display-title > p:last-child { margin: 0.9cqw 0 0; color: rgba(255, 255, 255, 0.6); font-family: var(--font-ui); font-size: 0.92cqw; font-weight: 700; letter-spacing: 0.1cqw; text-transform: uppercase; }
-.display-crew-qr { margin-top: 2.2cqw; padding: 0.7cqw 0.7cqw 0.85cqw; align-self: stretch; display: flex; align-items: center; flex-direction: column; justify-content: center; border-top: 0.45cqw solid var(--storm-red); background: white; color: var(--ink); }
+.display-crew-qr { margin-top: 2.2cqw; padding: 0.45cqw 0.45cqw 0.65cqw; align-self: start; justify-self: end; display: flex; align-items: center; flex-direction: column; border-top: 0.45cqw solid var(--storm-red); background: white; color: var(--ink); }
 .display-crew-qr-code { width: 12.8cqw; height: 12.8cqw; display: block; flex: none; }
 .display-crew-qr strong { margin-top: 0.45cqw; font-family: var(--font-ui); font-size: 0.85cqw; font-weight: 850; letter-spacing: 0.08cqw; line-height: 1; text-transform: uppercase; }
 .display-crew-qr span { margin-top: 0.35cqw; color: var(--muted); font-family: var(--font-ui); font-size: 0.67cqw; font-weight: 750; letter-spacing: 0.08cqw; line-height: 1; text-transform: uppercase; }
