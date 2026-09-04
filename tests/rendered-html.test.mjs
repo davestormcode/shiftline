@@ -53,7 +53,7 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(board, /High priority/);
   assert.match(board, /Needs doing/);
   assert.match(board, /job-card-action/);
-  assert.match(board, /Jump to add a task/);
+  assert.match(board, /> Add task/);
   assert.match(board, /playCompletionPing/);
   assert.match(board, /AudioContext/);
   assert.match(board, /Undo this completion/);
@@ -86,6 +86,12 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(pmDashboard, /Leave site at/);
   assert.match(pmDashboard, /Recent activity/);
   assert.match(pmDashboard, /Drag tasks into the running order/);
+  assert.match(pmDashboard, /pm-new-giff-button/);
+  assert.match(pmDashboard, /pm-create-modal/);
+  assert.match(pmDashboard, /Showing <strong>/);
+  assert.match(pmDashboard, /Clear filters/);
+  assert.match(pmDashboard, /Move up/);
+  assert.match(pmDashboard, /Move down/);
   assert.match(pmDashboard, /draggable/);
   assert.match(pmDashboard, /expandedEventIds/);
   assert.match(pmDashboard, /aria-expanded=\{expanded\}/);
@@ -141,7 +147,7 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });
 
-test("homepage opens on the STORM GIFF splash experience", async () => {
+test("homepage shows the STORM GIFF splash once per session and honours reduced motion", async () => {
   const [page, landing, splash, styles] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/landing-page.tsx", import.meta.url), "utf8"),
@@ -158,6 +164,8 @@ test("homepage opens on the STORM GIFF splash experience", async () => {
   assert.match(landing, /SiteSplash/);
   assert.match(splash, /Site task control/);
   assert.match(splash, /data-testid="site-splash"/);
+  assert.match(splash, /sessionStorage/);
+  assert.match(splash, /prefers-reduced-motion: reduce/);
   assert.match(styles, /\.giff-site-splash/);
   assert.match(styles, /giff-splash-shell 1\.75s/);
   assert.match(styles, /\.landing-hero/);

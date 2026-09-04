@@ -5,6 +5,9 @@ import Link from "next/link";
 import AccessibleModal from "./accessible-modal";
 import StormBrand from "./storm-brand";
 import ThemeToggle from "./theme-toggle";
+import { departureCountdown } from "../lib/countdown";
+import { londonLeaveTime } from "../lib/london-time";
+import { refreshFreshness } from "../lib/refresh-freshness";
 
 type JobPriority = "high" | "normal" | "low";
 type JobStatus = "needs_doing" | "blocked" | "done";
@@ -110,6 +113,11 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   const [initials, setInitials] = useState("");
   const [copiedLink, setCopiedLink] = useState<"crew" | "display" | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [recentlyCompleted, setRecentlyCompleted] = useState<Job | null>(null);
+  const [lastSuccessfulRefresh, setLastSuccessfulRefresh] = useState<number | null>(null);
+  const [refreshPaused, setRefreshPaused] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [now, setNow] = useState(Date.now);
   const initialsInputRef = useRef<HTMLInputElement>(null);
   const completionAudioRef = useRef<AudioContext | null>(null);
   const skipRefreshRef = useRef(false);
@@ -145,9 +153,14 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
         currentVersionRef.current = nextVersion;
         setBoardEvent(nextEvent);
         setMissingEvent(false);
+        setLastSuccessfulRefresh(Date.now());
+        setRefreshPaused(false);
         setError("");
       } catch (reason) {
-        if (reason instanceof Error && reason.name !== "AbortError") setError(reason.message);
+        if (reason instanceof Error && reason.name !== "AbortError") {
+          setRefreshPaused(true);
+          setError(`Live refresh paused: ${reason.message}`);
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
         pending = false;
@@ -163,7 +176,12 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [eventId]);
+  }, [eventId, refreshNonce]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (completingJob) initialsInputRef.current?.focus();
@@ -178,6 +196,10 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   const completed = boardEvent?.jobs.filter((job) => job.done).length ?? 0;
   const total = boardEvent?.jobs.length ?? 0;
   const progress = total ? Math.round((completed / total) * 100) : 0;
+  const unfinishedJobs = boardEvent?.jobs.filter((job) => job.status !== "done") ?? [];
+  const completedJobs = boardEvent?.jobs.filter((job) => job.status === "done") ?? [];
+  const countdown = boardEvent?.departureAt ? departureCountdown(boardEvent.departureAt, new Date(now)) : null;
+  const freshness = refreshFreshness(lastSuccessfulRefresh, now);
 
   function accept(data: BoardResponse) {
     if (data.event) {
@@ -185,6 +207,8 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       currentVersionRef.current = `${data.event.updatedAt}:${data.event.jobs.map((job) => `${job.id}:${job.updatedAt}`).join("|")}`;
     }
     if (data.announcement) setAnnouncement(data.announcement);
+    setLastSuccessfulRefresh(now);
+    setRefreshPaused(false);
     setError("");
   }
 
@@ -239,6 +263,8 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       });
       accept(data);
       if (audioContext) playCompletionPing(audioContext);
+      setRecentlyCompleted(completingJob);
+      setAnnouncement("");
       setCompletingJob(null);
       setInitials("");
     } catch (reason) {
@@ -258,7 +284,22 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
         jobId: jobToReopen.id,
       });
       accept(data);
+      if (recentlyCompleted?.id === jobToReopen.id) setRecentlyCompleted(null);
       setJobToReopen(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function undoRecentCompletion() {
+    if (!boardEvent || !recentlyCompleted) return;
+    setBusy(true);
+    try {
+      accept(await updateBoard({ action: "reopenJob", eventId: boardEvent.id, jobId: recentlyCompleted.id }));
+      setRecentlyCompleted(null);
+      setAnnouncement(`${recentlyCompleted.title} returned to Tasks to finish.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Please try again.");
     } finally {
@@ -319,7 +360,6 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
   return (
     <main className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
       <header className="topbar">
         <Link className="brand" href="/" aria-label="STORM GIFF home">
           <StormBrand />
@@ -331,17 +371,16 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
             <a
               className="aat-hotspot"
               href="#add-task"
-              aria-label="Jump to add a task"
               title="Add a task"
             >
-              AAT
+              <span aria-hidden="true">＋</span> Add task
             </a>
           )}
           <Link className="pm-dashboard-link" href="/pm">
             PM dashboard
           </Link>
           {boardEvent && (
-            <button className="share-button crew-share-button" type="button" onClick={shareCrewLink}>
+            <button className="share-button crew-share-button" type="button" onClick={shareCrewLink} aria-label={copiedLink === "crew" ? "Crew link copied" : "Share crew link"}>
               <span aria-hidden="true">↗</span><span>{copiedLink === "crew" ? "Copied" : "Share"}</span>
             </button>
           )}
@@ -349,10 +388,20 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
       </header>
 
       <section className="workspace" id="main-content" tabIndex={-1}>
+        {announcement && (
+          <div className="action-status" role="status" aria-live="polite" aria-atomic="true">
+            <span aria-hidden="true">✓</span><p>{announcement}</p>
+            <button type="button" onClick={() => setAnnouncement("")} aria-label="Dismiss confirmation">×</button>
+          </div>
+        )}
         {error && !missingEvent && (
           <div className="error-banner" role="alert">
             <span>{error}</span>
-            <button type="button" onClick={() => setError("")} aria-label="Dismiss message">×</button>
+            {refreshPaused ? (
+              <button type="button" onClick={() => { setError(""); setRefreshNonce((value) => value + 1); }}>Retry live refresh</button>
+            ) : (
+              <button type="button" onClick={() => setError("")} aria-label="Dismiss message">×</button>
+            )}
           </div>
         )}
 
@@ -367,8 +416,8 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
             <p>
               Check that you have the complete GIFF link, or ask the project manager to share it again.
             </p>
-            <Link className="primary-button large" href="/pm">
-              Open PM control room <span aria-hidden="true">→</span>
+            <Link className="primary-button large" href="/">
+              Back to STORM GIFF <span aria-hidden="true">→</span>
             </Link>
           </section>
         ) : !boardEvent ? (
@@ -402,10 +451,34 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
               </div>
             </section>
 
+            <section className={`crew-status-strip is-${refreshPaused ? "paused" : countdown?.state ?? freshness.state}`} aria-label="GIFF timing and refresh status">
+              <div className="crew-status-item">
+                <span>London leave time</span>
+                <strong>{boardEvent.departureAt ? londonLeaveTime(boardEvent.departureAt) : "Not set"}</strong>
+              </div>
+              <div className="crew-status-item crew-status-countdown">
+                <span>{countdown?.label ?? "Departure timing"}</span>
+                <strong>{countdown?.value || (countdown?.state === "zero" ? "Leave now" : "No countdown")}</strong>
+              </div>
+              <div className="crew-status-item crew-status-freshness">
+                <span>{refreshPaused ? "Offline · live refresh paused" : freshness.state === "stale" ? "Refresh may be stale" : "Live refresh active"}</span>
+                <strong>{freshness.label}</strong>
+              </div>
+              {refreshPaused && <button type="button" onClick={() => { setError(""); setRefreshNonce((value) => value + 1); }}>Retry now</button>}
+            </section>
+
             {boardEvent.archived && (
               <div className="archive-banner" role="status">
                 <strong>Archived GIFF</strong>
                 <span>This private link is read-only. Ask the PM to restore it before making changes.</span>
+              </div>
+            )}
+
+            {recentlyCompleted && (
+              <div className="completion-success" role="status" aria-live="polite" aria-atomic="true">
+                <span aria-hidden="true">✓</span>
+                <p><strong>Task marked done.</strong> {recentlyCompleted.title}</p>
+                <button type="button" onClick={undoRecentCompletion} disabled={busy}>Undo</button>
               </div>
             )}
 
@@ -435,25 +508,25 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                   <span>{total - completed} remaining</span>
                 </div>
 
-                {total === 0 ? (
+                {unfinishedJobs.length === 0 ? (
                   <div className="jobs-empty">
-                    <span aria-hidden="true">01</span>
-                    <h3>Nothing on the list yet</h3>
-                    <p>Use PM tools to add the first task for the team.</p>
+                    <span aria-hidden="true">✓</span>
+                    <h3>{total ? "All tasks are done" : "Nothing on the list yet"}</h3>
+                    <p>{total ? "Completion history is available in Done below." : "Use Board tools to add the first task for the team."}</p>
                   </div>
                 ) : (
                   <ol className="job-list">
-                    {boardEvent.jobs.map((job, index) => (
-                      <li className={`job-card priority-${job.priority} ${job.done ? "is-done" : ""} ${job.status === "blocked" ? "is-blocked" : ""}`} key={job.id}>
+                    {unfinishedJobs.map((job) => (
+                      <li className={`job-card priority-${job.priority} ${job.status === "blocked" ? "is-blocked" : ""}`} key={job.id}>
                         <button
                           className="job-card-action"
                           type="button"
-                          onClick={() => job.done ? setJobToReopen(job) : setCompletingJob(job)}
-                          aria-label={job.done ? `Review completion for ${job.title}` : `Complete ${job.title}${job.status === "blocked" ? ", currently blocked" : ""}`}
+                          onClick={() => setCompletingJob(job)}
+                          aria-label={`Mark ${job.title} done${job.status === "blocked" ? ", currently blocked" : ""}`}
                           disabled={busy || boardEvent.archived}
                         >
                           <span className="job-check" aria-hidden="true">
-                            {job.done ? "✓" : String(index + 1).padStart(2, "0")}
+                            ✓
                           </span>
                           <div className="job-body">
                             <div className="job-meta">
@@ -463,18 +536,11 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                               {job.assignee && <span className="assignee-label">Assigned to {job.assignee}</span>}
                             </div>
                             <h3>{job.title}</h3>
+                            {job.details && <p className="job-details-preview"><strong>{job.priority === "high" ? "Important: " : ""}</strong>{job.details}</p>}
                           </div>
                           <div className="job-status">
-                            {job.done ? (
-                              <>
-                                <span className="initials-badge">{job.completedBy}</span>
-                                <small>Done</small>
-                              </>
-                            ) : job.status === "blocked" ? (
-                              <span className="blocked-label">Blocked</span>
-                            ) : (
-                              <span className="open-label">Needs doing</span>
-                            )}
+                            <span className="mark-done-control"><span aria-hidden="true">✓</span> Mark done</span>
+                            {job.status === "blocked" ? <span className="blocked-label">Blocked</span> : <span className="open-label">Needs doing</span>}
                           </div>
                         </button>
                         {job.details && (
@@ -497,10 +563,27 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
                     ))}
                   </ol>
                 )}
+
+                {completedJobs.length > 0 && (
+                  <details className="done-section">
+                    <summary>Done <span>({completedJobs.length})</span></summary>
+                    <ol className="job-list done-job-list">
+                      {completedJobs.map((job) => (
+                        <li className="job-card is-done" key={job.id}>
+                          <button className="job-card-action" type="button" onClick={() => setJobToReopen(job)} aria-label={`Review completion for ${job.title}`} disabled={busy || boardEvent.archived}>
+                            <span className="job-check" aria-hidden="true">✓</span>
+                            <div className="job-body"><h3>{job.title}</h3><p className="completion-history">Completed by {job.completedBy || "crew"}{job.completedAt ? ` · ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(job.completedAt))}` : ""}</p></div>
+                            <div className="job-status"><span className="initials-badge">{job.completedBy}</span><small>Done</small></div>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
               </section>
 
               <aside className="pm-panel" id="add-task">
-                <div className="pm-label"><span>PM</span> tools</div>
+                <div className="pm-label"><span>BOARD</span> tools</div>
                 <h2>Add a task</h2>
                 <p>{boardEvent.archived ? "This archived GIFF is read-only." : "Set the owner and priority so the crew knows what comes first."}</p>
                 <form onSubmit={createJob}>

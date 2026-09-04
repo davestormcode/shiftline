@@ -177,7 +177,7 @@ export default function DigitalDisplay({ eventId, crewUrl }: DigitalDisplayProps
                 <small>Leave at {londonLeaveTime(displayEvent.departureAt!)}</small>
               </section>
             )}
-            <div className="display-clock" aria-label="Current time">
+            <div className="display-clock" role="group" aria-label="Current time">
               <strong>{now ? now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "--:--"}</strong>
               <span>{now ? now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "Live display"}</span>
             </div>

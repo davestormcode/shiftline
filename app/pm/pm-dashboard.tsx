@@ -59,6 +59,7 @@ export default function PmDashboard() {
   const [view, setView] = useState<"live" | "archived">("live");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "complete" | "needs_doing" | "blocked" | "departure">("all");
+  const [creatingGiff, setCreatingGiff] = useState(false);
   const [editingEvent, setEditingEvent] = useState<ManagedEvent | null>(null);
   const [editingJob, setEditingJob] = useState<EditingJob | null>(null);
   const [eventToArchive, setEventToArchive] = useState<ManagedEvent | null>(null);
@@ -72,8 +73,8 @@ export default function PmDashboard() {
 
   useEffect(() => {
     skipRefreshRef.current = busy || Boolean(reorderingEventId) || Boolean(editingEvent) || Boolean(editingJob)
-      || Boolean(eventToArchive) || Boolean(eventToDelete) || Boolean(newGiffName || newGiffPmName || newDepartureAt);
-  }, [busy, editingEvent, editingJob, eventToArchive, eventToDelete, newDepartureAt, newGiffName, newGiffPmName, reorderingEventId]);
+      || Boolean(eventToArchive) || Boolean(eventToDelete) || creatingGiff;
+  }, [busy, creatingGiff, editingEvent, editingJob, eventToArchive, eventToDelete, reorderingEventId]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setFilterNow(Date.now()), 60_000);
@@ -186,7 +187,7 @@ export default function PmDashboard() {
       }));
       if (!data.createdEvent) throw new Error("The GIFF was created without a private link.");
       setEvents((current) => [data.createdEvent!, ...current]);
-      setNewGiffName(""); setNewGiffPmName(""); setNewDepartureAt(""); setAnnouncement(data.announcement || "GIFF created.");
+      setNewGiffName(""); setNewGiffPmName(""); setNewDepartureAt(""); setCreatingGiff(false); setAnnouncement(data.announcement || "GIFF created.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Please try again."); }
     finally { setBusy(false); }
   }
@@ -259,6 +260,18 @@ export default function PmDashboard() {
     if (target) void reorderJob(eventId, jobId, target.id);
   }
 
+  function moveJobBy(eventId: string, jobId: string, jobs: ManagedJob[], offset: -1 | 1) {
+    const currentIndex = jobs.findIndex((job) => job.id === jobId);
+    const target = jobs[currentIndex + offset];
+    if (target) void reorderJob(eventId, jobId, target.id);
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("all");
+    setAnnouncement("Search and filters cleared.");
+  }
+
   function startDragging(event: DragEvent<HTMLLIElement>, eventId: string, jobId: string) {
     if (busy || reorderingEventId) { event.preventDefault(); return; }
     event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", jobId);
@@ -281,17 +294,17 @@ export default function PmDashboard() {
   return (
     <main className="pm-admin-shell">
       <a className="skip-link" href="#pm-main-content">Skip to content</a>
-      <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
       <header className="topbar pm-admin-topbar">
         <Link className="brand" href="/" aria-label="STORM GIFF home"><StormBrand /></Link>
         <p className="topbar-title">PM control room</p>
         <div className="top-actions">
           <ThemeToggle />
-          {authenticated && <button className="share-button pm-sign-out" type="button" onClick={signOut} disabled={busy}><span aria-hidden="true">↪</span><span>Sign out</span></button>}
+          {authenticated && <button className="share-button pm-sign-out" type="button" onClick={signOut} disabled={busy} aria-label="Sign out of PM control"><span aria-hidden="true">↪</span><span>Sign out</span></button>}
         </div>
       </header>
 
       <section className="pm-admin-main" id="pm-main-content" tabIndex={-1}>
+        {announcement && <div className="action-status" role="status" aria-live="polite" aria-atomic="true"><span aria-hidden="true">✓</span><p>{announcement}</p><button type="button" onClick={() => setAnnouncement("")} aria-label="Dismiss confirmation">×</button></div>}
         {error && <div className="error-banner" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Dismiss message">×</button></div>}
         {authenticated === null ? (
           <div className="pm-admin-loading" role="status"><span className="loading-dot" /> Checking PM access…</div>
@@ -303,19 +316,9 @@ export default function PmDashboard() {
           </section>
         ) : (
           <>
-            <section className="pm-create-giff-bar" aria-labelledby="create-giff-title">
-              <div className="pm-create-giff-copy"><p className="eyebrow">NEW PRIVATE GIFF</p><h2 id="create-giff-title">Create a GIFF</h2></div>
-              <form onSubmit={createGiff}>
-                <div><label htmlFor="new-giff-name">GIFF name</label><input id="new-giff-name" value={newGiffName} onChange={(event) => setNewGiffName(event.target.value)} maxLength={80} placeholder="e.g. Summer Sessions — Friday" disabled={busy} /></div>
-                <div><label htmlFor="new-giff-pm-name">PM name</label><input id="new-giff-pm-name" value={newGiffPmName} onChange={(event) => setNewGiffPmName(event.target.value)} maxLength={80} placeholder="Responsible PM" autoComplete="name" disabled={busy} /></div>
-                <div><label htmlFor="new-giff-departure">Leave site at <span>optional</span></label><input id="new-giff-departure" type="datetime-local" value={newDepartureAt} onChange={(event) => setNewDepartureAt(event.target.value)} disabled={busy} /></div>
-                <button className="primary-button" type="submit" disabled={busy || !newGiffName.trim() || !newGiffPmName.trim()}>{busy ? "Creating…" : "Create GIFF"}<span aria-hidden="true">→</span></button>
-              </form>
-            </section>
-
             <section className="pm-dashboard-heading">
               <div><p className="eyebrow">PM CONTROL ROOM</p><h1>{view === "live" ? "Live GIFFs" : "Archived GIFFs"}</h1><p>Search, filter and manage site operations.</p></div>
-              <div className="pm-stat-grid" role="group" aria-label="Live GIFF totals"><div><strong>{totals.events}</strong><span>Live GIFFs</span></div><div><strong>{totals.jobs}</strong><span>Tasks</span></div><div><strong>{totals.open}</strong><span>Unfinished</span></div></div>
+              <div className="pm-dashboard-summary"><button className="pm-new-giff-button" type="button" onClick={() => setCreatingGiff(true)}><span aria-hidden="true">＋</span> New GIFF</button><div className="pm-stat-grid" role="group" aria-label="Live GIFF totals"><div><strong>{totals.events}</strong><span>Live GIFFs</span></div><div><strong>{totals.jobs}</strong><span>Tasks</span></div><div><strong>{totals.open}</strong><span>Unfinished</span></div></div></div>
             </section>
 
             <section className="pm-controls" aria-label="GIFF search and filters">
@@ -323,6 +326,8 @@ export default function PmDashboard() {
               <label><span>Search GIFF or PM</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search" /></label>
               <label><span>Filter</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}><option value="all">All</option><option value="complete">Complete</option><option value="needs_doing">Needs doing</option><option value="blocked">Blocked</option><option value="departure">Departure approaching / overdue</option></select></label>
             </section>
+
+            <div className="pm-results-meta" role="status"><p>Showing <strong>{visibleEvents.length}</strong> of {events.filter((event) => event.archived === (view === "archived")).length} {view} GIFFs</p>{(search || statusFilter !== "all") && <button type="button" onClick={clearFilters}>Clear filters</button>}</div>
 
             {visibleEvents.length === 0 ? <section className="pm-events-empty"><p className="eyebrow">NO MATCHES</p><h2>No {view} GIFFs found.</h2><p>Change the search or filters above.</p></section> : (
               <section className="pm-event-list" aria-label={`${view === "live" ? "Live" : "Archived"} GIFFs`}>
@@ -348,12 +353,13 @@ export default function PmDashboard() {
                         </div>
                       </header>
                       <div className="pm-event-details" id={`pm-event-details-${managedEvent.id}`} hidden={!expanded}>
-                        <div className="pm-event-progress" aria-label={`${progress}% complete`}><span style={{ width: `${progress}%` }} /></div><p className="pm-event-progress-copy">{completed} of {jobs.length} complete · {progress}% · {blocked} blocked</p>
-                        {jobs.length === 0 ? <div className="pm-no-jobs">No active tasks in this GIFF.</div> : <><p className="pm-reorder-note">Drag tasks into the running order, or focus the handle and use ↑ / ↓.{reorderingEventId === managedEvent.id && <span role="status"> Saving…</span>}</p><ul className="pm-job-list">{jobs.map((job) => (
+                        <div className="pm-event-progress" role="progressbar" aria-label="GIFF completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div><p className="pm-event-progress-copy">{completed} of {jobs.length} complete · {progress}% · {blocked} blocked</p>
+                        {jobs.length === 0 ? <div className="pm-no-jobs">No active tasks in this GIFF.</div> : <><p className="pm-reorder-note">Drag tasks into the running order, use the arrow keys, or use Move up / Move down on touch screens.{reorderingEventId === managedEvent.id && <span role="status"> Saving…</span>}</p><ul className="pm-job-list">{jobs.map((job, jobIndex) => (
                           <li key={job.id} className={`${job.status === "done" ? "is-done" : ""} ${job.status === "blocked" ? "is-blocked" : ""} ${draggedJob?.jobId === job.id ? "is-dragging" : ""} ${dragOverJobId === job.id ? "is-drag-over" : ""}`} draggable={!managedEvent.archived && !busy && !reorderingEventId} onDragStart={(event) => startDragging(event, managedEvent.id, job.id)} onDragOver={(event) => dragOver(event, managedEvent.id, job.id)} onDragLeave={() => setDragOverJobId((current) => current === job.id ? null : current)} onDrop={(event) => dropJob(event, managedEvent.id, job.id)} onDragEnd={() => { setDraggedJob(null); setDragOverJobId(null); }}>
                             <button className="pm-drag-handle" type="button" disabled={managedEvent.archived || busy || Boolean(reorderingEventId)} onKeyDown={(event) => moveJobWithKeyboard(event, managedEvent.id, job.id, jobs)} aria-label={`Reorder ${job.title}. Use up and down arrow keys, or drag.`}><span aria-hidden="true">⠿</span></button>
                             <span className={`pm-job-priority priority-badge-${job.priority}`}>{priorityLabels[job.priority]}</span>
                             <div className="pm-job-copy"><strong>{job.title}</strong><span>{job.assignee ? `Assigned to ${job.assignee}` : "Unassigned"} · {statusLabels[job.status]}{job.blockedReason ? ` — ${job.blockedReason}` : ""}</span></div>
+                            {!managedEvent.archived && <div className="pm-mobile-reorder" aria-label={`Move ${job.title} in the running order`}><button type="button" onClick={() => moveJobBy(managedEvent.id, job.id, jobs, -1)} disabled={busy || Boolean(reorderingEventId) || jobIndex === 0} aria-label={`Move ${job.title} up`}>↑ <span>Move up</span></button><button type="button" onClick={() => moveJobBy(managedEvent.id, job.id, jobs, 1)} disabled={busy || Boolean(reorderingEventId) || jobIndex === jobs.length - 1} aria-label={`Move ${job.title} down`}>↓ <span>Move down</span></button></div>}
                             {!managedEvent.archived && <div className="pm-job-actions"><button type="button" onClick={() => setEditingJob({ eventId: managedEvent.id, eventName: managedEvent.name, job })}>Edit</button><button type="button" onClick={() => void pmAction({ action: "archiveJob", eventId: managedEvent.id, jobId: job.id })}>Archive</button></div>}
                           </li>
                         ))}</ul></>}
@@ -369,6 +375,8 @@ export default function PmDashboard() {
         )}
       </section>
       <footer><StormBrand className="footer-storm-brand" /><p>Protected PM operations.</p></footer>
+
+      {creatingGiff && <AccessibleModal labelledBy="create-giff-title" className="pm-create-modal" onClose={() => setCreatingGiff(false)}><button className="modal-close" type="button" onClick={() => setCreatingGiff(false)} aria-label="Close new GIFF form">×</button><p className="eyebrow">NEW PRIVATE GIFF</p><h2 id="create-giff-title">Create a GIFF</h2><p id="create-giff-description">Start a private running order. You can add and reorder tasks after creation.</p><form onSubmit={createGiff} aria-describedby="create-giff-description"><div className="pm-create-fields"><div><label htmlFor="new-giff-name">GIFF name</label><input id="new-giff-name" value={newGiffName} onChange={(event) => setNewGiffName(event.target.value)} maxLength={80} placeholder="e.g. Summer Sessions — Friday" required disabled={busy} /></div><div><label htmlFor="new-giff-pm-name">PM name</label><input id="new-giff-pm-name" value={newGiffPmName} onChange={(event) => setNewGiffPmName(event.target.value)} maxLength={80} placeholder="Responsible PM" autoComplete="name" required disabled={busy} /></div><div><label htmlFor="new-giff-departure">Leave site at <span>optional</span></label><input id="new-giff-departure" type="datetime-local" value={newDepartureAt} onChange={(event) => setNewDepartureAt(event.target.value)} disabled={busy} /></div></div><div className="modal-form-actions"><button className="confirmation-secondary" type="button" onClick={() => setCreatingGiff(false)}>Cancel</button><button className="confirmation-primary" type="submit" disabled={busy || !newGiffName.trim() || !newGiffPmName.trim()}>{busy ? "Creating…" : "Create GIFF"}</button></div></form></AccessibleModal>}
 
       {editingEvent && <AccessibleModal labelledBy="edit-giff-title" className="pm-edit-modal" onClose={() => setEditingEvent(null)}><button className="modal-close" type="button" onClick={() => setEditingEvent(null)} aria-label="Close">×</button><p className="eyebrow">GIFF SETTINGS</p><h2 id="edit-giff-title">Edit GIFF</h2><form onSubmit={saveEvent}><label htmlFor="edit-giff-name">GIFF name</label><input id="edit-giff-name" name="name" defaultValue={editingEvent.name} maxLength={80} required /><label htmlFor="edit-giff-pm">Responsible PM</label><input id="edit-giff-pm" name="pmName" defaultValue={editingEvent.pmName} maxLength={80} required /><label htmlFor="edit-giff-departure">Leave site at <span>optional</span></label><input id="edit-giff-departure" name="departureAt" type="datetime-local" defaultValue={isoToLondonInput(editingEvent.departureAt)} /><p className="field-note">Times are shown in Europe/London and follow daylight-saving changes.</p><div className="modal-form-actions"><button className="confirmation-secondary" type="button" onClick={() => setEditingEvent(null)}>Cancel</button><button className="confirmation-primary" type="submit" disabled={busy}>Save settings</button></div></form></AccessibleModal>}
 

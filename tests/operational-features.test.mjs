@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { departureCountdown } from "../lib/countdown.ts";
 import { isoToLondonInput, londonInputToIso, londonLeaveTime } from "../lib/london-time.ts";
+import { refreshFreshness } from "../lib/refresh-freshness.ts";
 
 const at = (minutes) => new Date(Date.UTC(2026, 7, 13, 12, minutes));
 const leavesAt = "2026-08-13T13:00:00.000Z";
@@ -22,6 +23,15 @@ test("Europe/London departure inputs follow GMT, BST and clock-change validation
   assert.equal(isoToLondonInput("2026-07-15T11:00:00.000Z"), "2026-07-15T12:00");
   assert.equal(londonLeaveTime("2026-07-15T22:30:00.000Z"), "23:30");
   assert.throws(() => londonInputToIso("2026-03-29T01:30"), /does not exist/i);
+});
+
+test("refresh freshness distinguishes current, ageing and stale board data", () => {
+  const now = Date.UTC(2026, 8, 4, 12, 0, 0);
+  assert.deepEqual(refreshFreshness(null, now), { state: "stale", label: "Waiting for first update" });
+  assert.deepEqual(refreshFreshness(now - 5_000, now), { state: "live", label: "Updated just now" });
+  assert.deepEqual(refreshFreshness(now - 45_000, now), { state: "live", label: "Updated 45s ago" });
+  assert.deepEqual(refreshFreshness(now - 60_000, now), { state: "live", label: "Updated 1 min ago" });
+  assert.deepEqual(refreshFreshness(now - 3 * 60_000, now), { state: "stale", label: "Stale · updated 3 min ago" });
 });
 
 test("PM auth, rate limiting, editing, archive, activity and crew permissions are enforced in APIs", async () => {
@@ -73,9 +83,23 @@ test("crew, PM and display clients refresh safely and expose accessibility affor
   assert.match(display, /display-countdown/);
   assert.match(crew, /navigator\.share/);
   assert.match(crew, /aria-live="polite"/);
+  assert.match(crew, /aria-label=\{copiedLink === "crew" \? "Crew link copied" : "Share crew link"\}/);
+  assert.match(crew, /crew-status-strip/);
+  assert.match(crew, /Live refresh paused/);
+  assert.match(crew, /Retry now/);
+  assert.match(crew, /refreshFreshness/);
+  assert.match(crew, /Mark done/);
+  assert.match(crew, /done-section/);
+  assert.match(crew, /Undo/);
+  assert.match(pm, /aria-label="Sign out of PM control"/);
+  assert.match(pm, /pm-new-giff-button/);
+  assert.match(pm, /Clear filters/);
+  assert.match(pm, /Move up/);
+  assert.match(pm, /Move down/);
   assert.match(modal, /event\.key === "Escape"/);
   assert.match(modal, /returnFocus\?\.focus/);
   assert.match(modal, /event\.key !== "Tab"/);
   assert.match(styles, /html\[data-theme="dark"\] \.event-heading h1 \{ color: #f5f7f8; \}/);
   assert.match(styles, /grid-template-rows: repeat\(10, minmax\(0, 1fr\)\)/);
+  assert.match(styles, /\.crew-share-button,[\s\S]*\.pm-sign-out \{ width: 44px; min-width: 44px; min-height: 44px; \}/);
 });
