@@ -1,19 +1,19 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import StormBrand from "../storm-brand";
 import { progress, type TrialAction, type TrialBoard, type TrialTask } from "./model";
 import "./pm-panel.css";
 
 type PmProps = {
   board: TrialBoard;
-  send: (action: TrialAction) => Promise<void>;
+  send: (action: TrialAction) => Promise<TrialBoard>;
   busy: boolean;
   links: Record<"crew" | "landscape" | "portrait", string>;
   dashboardHref?: string;
   eventInfo?: ReactNode;
 };
-type Save = (action: TrialAction) => Promise<boolean>;
+type Save = (action: TrialAction) => Promise<TrialBoard | null>;
 
 function EstimateFields({ task }: { task?: TrialTask }) {
   return (
@@ -138,8 +138,8 @@ function EventLinks({ links }: Pick<PmProps, "links">) {
 }
 
 export default function PmPanel({ board, send, busy, links, eventInfo, dashboardHref }: PmProps) {
-  const [selectedDayLabel, setSelectedDayLabel] = useState("");
-  const [addingDay, setAddingDay] = useState(false);
+  const [selectedDayId, setSelectedDayId] = useState("");
+  const [dayForm, setDayForm] = useState<"add" | "rename" | null>(null);
   const [editing, setEditing] = useState("");
   const [dragging, setDragging] = useState("");
   const [dropTarget, setDropTarget] = useState("");
@@ -147,17 +147,17 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
   const [dayLabel, setDayLabel] = useState("");
   const [error, setError] = useState("");
   const dayFormId = useId();
+  const dayFormTrigger = useRef<HTMLButtonElement | null>(null);
   async function save(action: TrialAction) {
     setError("");
     try {
-      await send(action);
-      return true;
+      return await send(action);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not save that change. Please try again.");
-      return false;
+      return null;
     }
   }
-  const day = board.days.find(item => item.label === selectedDayLabel) ?? board.days.find(item => item.id === board.activeDay) ?? board.days[0];
+  const day = board.days.find(item => item.id === selectedDayId) ?? board.days.find(item => item.id === board.activeDay) ?? board.days[0];
   if (!day) return null;
   const tasks = board.tasks.filter(task => task.day === day.id);
   const isLive = day.id === board.activeDay;
@@ -170,17 +170,35 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
     ids.splice(target, 0, id);
     if (await save({ type: "reorder", day: day.id, ids })) setAnnouncement(`${tasks[from].title} moved to position ${target + 1}.`);
   }
-  async function addDay(event: FormEvent<HTMLFormElement>) {
+  function openDayForm(mode: "add" | "rename", trigger: HTMLButtonElement) {
+    setError("");
+    if (dayForm === mode) { setDayForm(null); return; }
+    dayFormTrigger.current = trigger;
+    setSelectedDayId(day.id);
+    setDayLabel(mode === "rename" ? day.label : "");
+    setDayForm(mode);
+  }
+  function closeDayForm() {
+    setDayForm(null);
+    setError("");
+    requestAnimationFrame(() => dayFormTrigger.current?.focus());
+  }
+  async function saveDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const label = dayLabel.trim();
-    if (!label) return;
-    if (await save({ type: "addDay", label })) {
-      setAddingDay(false);
-      setDayLabel("");
-      setSelectedDayLabel(label);
+    if (!label || !dayForm || busy) return;
+    const result = await save(dayForm === "rename" ? { type: "renameDay", day: day.id, label } : { type: "addDay", label });
+    if (!result) return;
+    if (dayForm === "add") {
+      const newDays = result.days.filter(item => !board.days.some(previous => previous.id === item.id));
+      const addedDay = newDays.find(item => item.label === label) ?? (newDays.length === 1 ? newDays[0] : undefined);
+      if (addedDay) setSelectedDayId(addedDay.id);
       setEditing("");
-      setAnnouncement(`${label} added to the event.`);
+      setAnnouncement(`${addedDay?.label ?? label} added to the event.`);
+    } else {
+      setAnnouncement(`Day renamed to ${label}.`);
     }
+    closeDayForm();
   }
   return (
     <div className="trial-pm">
@@ -195,18 +213,20 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
         {eventInfo}
         <div className="tpm-daybar">
           <label>Plan day
-            <select aria-label="Plan day" value={day.label} onChange={e => { setSelectedDayLabel(e.target.value); setEditing(""); setAnnouncement(""); setError(""); }} disabled={busy}>
-              {board.days.map(item => <option key={item.id} value={item.label}>{item.label}{item.id === board.activeDay ? " · Live" : ""}</option>)}
+            <select aria-label="Plan day" value={day.id} onChange={e => { setSelectedDayId(e.target.value); setDayForm(null); setEditing(""); setAnnouncement(""); setError(""); }} disabled={busy}>
+              {board.days.map(item => <option key={item.id} value={item.id}>{item.label}{item.id === board.activeDay ? " · Live" : ""}</option>)}
             </select>
           </label>
-          <button type="button" aria-controls={dayFormId} aria-expanded={addingDay} onClick={() => setAddingDay(!addingDay)} disabled={busy || board.days.length >= 30}>+ Add day</button>
+          <button type="button" aria-controls={dayForm === "rename" ? dayFormId : undefined} aria-expanded={dayForm === "rename"} onClick={e => openDayForm("rename", e.currentTarget)} disabled={busy}>Rename day</button>
+          <button type="button" aria-controls={dayForm === "add" ? dayFormId : undefined} aria-expanded={dayForm === "add"} onClick={e => openDayForm("add", e.currentTarget)} disabled={busy || board.days.length >= 30}>+ Add day</button>
           {isLive ? <span className="tpm-live"><i /> Live for crew</span> :
             <button type="button" className="tpm-activate" disabled={busy} onClick={() => save({ type: "activate", day: day.id })}>Make live for crew</button>}
         </div>
-        {addingDay && <form className="tpm-day-form" id={dayFormId} onSubmit={addDay}>
-          <label>Day name<input autoFocus maxLength={50} placeholder="e.g. Tuesday morning" value={dayLabel} onChange={e => setDayLabel(e.target.value)} required disabled={busy} /></label>
-          <button className="tpm-primary" type="submit" disabled={busy || !dayLabel.trim()}>Add day</button>
-          <button type="button" disabled={busy} onClick={() => setAddingDay(false)}>Cancel</button>
+        {dayForm && <form key={dayForm} className="tpm-day-form" id={dayFormId} aria-label={dayForm === "rename" ? "Rename selected day" : "Add a day"} onSubmit={saveDay}
+          onKeyDown={e => { if (e.key === "Escape" && !busy) { e.preventDefault(); closeDayForm(); } }}>
+          <label>Day name<input autoFocus maxLength={50} placeholder="e.g. Tuesday morning" value={dayLabel} onFocus={e => e.currentTarget.select()} onChange={e => setDayLabel(e.target.value)} required disabled={busy} /></label>
+          <button className="tpm-primary" type="submit" disabled={busy || !dayLabel.trim()}>{dayForm === "rename" ? "Save name" : "Add day"}</button>
+          <button type="button" disabled={busy} onClick={closeDayForm}>Cancel</button>
         </form>}
         {error && <p className="tpm-error" role="alert">{error}</p>}
         <div className="tpm-workspace">

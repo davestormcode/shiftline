@@ -28,6 +28,7 @@ export type TrialAction =
   | { type: "reorder"; day: string; ids: string[] }
   | { type: "activate"; day: string }
   | { type: "addDay"; label: string }
+  | { type: "renameDay"; day: string; label: string }
   | { type: "complete"; id: string; initials: string }
   | { type: "reopen" | "remove"; id: string };
 
@@ -53,14 +54,19 @@ function clean(value: unknown, max: number, required: boolean, label: string) {
 
 export function applyAction(board: TrialBoard, action: TrialAction): TrialBoard {
   requireInput(action && typeof action === "object", "Choose a valid action.");
-  if (["activate", "reorder", "edit", "add"].includes(action.type)) {
+  if (["activate", "renameDay", "reorder", "edit", "add"].includes(action.type)) {
     requireInput("day" in action && board.days.some(d => d.id === action.day), "Choose a day on this board.");
   }
   if (action.type === "activate") return { ...board, activeDay: action.day };
-  if (action.type === "addDay") {
+  if (action.type === "addDay" || action.type === "renameDay") {
     const label = clean(action.label, 50, true, "day name");
+    const dayId = action.type === "renameDay" ? action.day : undefined;
+    requireInput(!board.days.some(d => d.id !== dayId && d.label.toLowerCase() === label.toLowerCase()), "That day already exists.");
+    if (action.type === "renameDay") {
+      if (board.days.some(d => d.id === dayId && d.label === label)) return board;
+      return { ...board, days: board.days.map(d => d.id === dayId ? { ...d, label } : d) };
+    }
     requireInput(board.days.length < 30, "This trial supports up to 30 days.");
-    requireInput(!board.days.some(d => d.label.toLowerCase() === label.toLowerCase()), "That day already exists.");
     return { ...board, days: [...board.days, { id: crypto.randomUUID(), label }] };
   }
   if (action.type === "reorder") {

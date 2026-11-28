@@ -36,7 +36,7 @@ export default function BoardClient({ id, view, initial = null, liveCrewUrl }: P
     else void poll();
     return () => { clearTimeout(timer); controller.abort(); };
   }, [reload, initial, liveCrewUrl]);
-  async function send(action: TrialAction) {
+  async function send(action: TrialAction): Promise<TrialBoard> {
     if (!data) throw new Error("Wait for the board to load.");
     setSaveError(""); setBusy(true);
     try {
@@ -50,6 +50,7 @@ export default function BoardClient({ id, view, initial = null, liveCrewUrl }: P
         throw new Error(next.error || "Could not save the change.");
       }
       accept(next);
+      return next.board;
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Could not save. Please try again.");
       throw error;

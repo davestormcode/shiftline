@@ -47,7 +47,7 @@
   background: white; color: var(--tpm-ink); font-size: 14px; font-weight: 450; line-height: 1.35;
 }
 .trial-pm textarea { resize: vertical; }
-.trial-pm .tpm-daybar label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.trial-pm .tpm-daybar label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
 .trial-pm .tpm-daybar select { width: auto; max-width: 100%; font-weight: 650; }
 .trial-pm .tpm-live, .trial-pm .tpm-activate { margin-left: auto; }
 .trial-pm .tpm-live { display: inline-flex; align-items: center; gap: 6px; color: #235e3e; font-size: 13px; font-weight: 650; }

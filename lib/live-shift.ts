@@ -53,6 +53,14 @@ export async function readLiveShift(eventId: string): Promise<LiveShiftSnapshot>
 // A competing event edit therefore saves neither a partial job change nor an activity entry.
 function jobChange(action: TrialAction, before: TrialBoard, after: TrialBoard) {
   const sql = getSql();
+  if (action.type === "renameDay") {
+    const previous = before.days.find(d => d.id === action.day)!;
+    const renamed = after.days.find(d => d.id === action.day)!;
+    return {
+      query: sql`SELECT id FROM writing`,
+      kind: "shift_renamed", description: `Renamed shift from ${previous.label} to ${renamed.label}`,
+    };
+  }
   if (action.type === "addDay" || action.type === "activate") {
     const day = action.type === "addDay" ? after.days.at(-1) : after.days.find(d => d.id === action.day);
     return {

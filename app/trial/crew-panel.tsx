@@ -7,7 +7,7 @@ import "./crew-panel.css";
 
 type CrewPanelProps = {
   board: TrialBoard;
-  send: (action: TrialAction) => Promise<void>;
+  send: (action: TrialAction) => Promise<unknown>;
   busy: boolean;
   readOnly?: boolean;
   pmHref?: string;
