@@ -191,7 +191,7 @@
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-progress-line strong { font-size: 6cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-progress progress { height: 1.1cqw; margin: 1.3cqw 0 0.8cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-stats { font-size: 2.2cqw; }
-.giff-screen-frame[data-orientation="portrait"] .giff-screen-next { border-width: 0.65cqw; padding: 1.65cqw 2.4cqw; }
+.giff-screen-frame[data-orientation="portrait"] .giff-screen-next { border-left-width: 0.65cqw; padding: 1.65cqw 2.4cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-next > div { gap: 1.55cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-next h3 { font-size: 4.1cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-next p { font-size: 2.6cqw; }
