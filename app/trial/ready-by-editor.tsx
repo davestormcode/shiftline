@@ -15,17 +15,21 @@ export default function ReadyByEditor({ readyBy, busy, trackDrafts, onSave }: Pr
   const [edit, setEdit] = useState<{ original: string; value: string } | null>(null);
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const saving = useRef(false);
   const current = isoToLondonInput(readyBy);
   const dirty = edit !== null && edit.original !== edit.value;
   const conflict = edit !== null && current !== edit.original;
+  const editing = edit !== null;
 
   useEffect(() => {
-    if (!dirty || trackDrafts) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    if (!editing || trackDrafts) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirty || input.current?.validity.badInput) { event.preventDefault(); event.returnValue = ""; }
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, trackDrafts]);
+  }, [editing, dirty, trackDrafts]);
 
   function close() {
     setError("");
@@ -52,7 +56,7 @@ export default function ReadyByEditor({ readyBy, busy, trackDrafts, onSave }: Pr
   return <form className="tpm-ready-editor" ref={trackDrafts ? registerDraftForm : undefined} onSubmit={save}
     aria-label="Edit ready-by time" onKeyDown={e => { if (e.key === "Escape" && !busy) { e.preventDefault(); close(); } }}>
     <label>Ready by (UK time)
-      <input name="readyBy" type="datetime-local" autoFocus value={edit.value} disabled={busy}
+      <input ref={input} name="readyBy" type="datetime-local" autoFocus value={edit.value} disabled={busy}
         onChange={e => { setEdit({ ...edit, value: e.target.value }); setError(""); }} />
     </label>
     <button type="submit" className="tpm-primary" disabled={busy || !dirty || conflict}>Save time</button>
