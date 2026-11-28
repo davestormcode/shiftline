@@ -1,0 +1,18 @@
+.trial-shell { min-height:100dvh; font-family:var(--font-body, Arial, sans-serif); }
+.trial-start { min-height:100dvh; background:#f7f6f3; color:#17191a; }
+.trial-start header { background:#191b1b; border-top:5px solid #ac1f23; padding:22px max(24px,calc((100vw - 1024px)/2)); }
+.trial-start section { max-width:640px; padding:clamp(42px,8vw,110px) 24px; margin:auto; }
+.trial-kicker { font:700 0.78rem/1.3 var(--font-mono,monospace); text-transform:uppercase; letter-spacing:.11em; color:#932125; }
+.trial-start h1 { font-size:clamp(3rem,8vw,5rem); line-height:.98; margin:.24em 0 .38em; letter-spacing:-.055em; }
+.trial-start section > p:not(.trial-kicker) { line-height:1.55; max-width:48ch; }
+.trial-start fieldset { margin:32px 0 20px; padding:0; border:0; }
+.trial-start legend { font-size:.9rem; font-weight:700; margin-bottom:10px; }
+.trial-start fieldset div { display:flex; gap:8px; }
+.trial-start button { cursor:pointer; font:inherit; font-weight:700; border:1px solid #c3c3bd; border-radius:4px; }
+.trial-start fieldset button { padding:9px 20px; background:white; color:#242424; }
+.trial-start fieldset button[aria-pressed=true] { background:#242424; color:white; border-color:#242424; }
+.trial-start .trial-launch { padding:13px 23px; border-color:#ac1f23; background:#ac1f23; color:white; }
+.trial-start .trial-hint { font-size:.85rem; color:#535450; margin-top:12px; }
+.trial-status { min-height:100dvh; padding:10vh 8vw; background:#17191a; color:white; }.trial-status a {text-decoration:underline;}
+.trial-alert { position:fixed; inset:auto 12px 12px; margin:auto; width:fit-content; max-width:95vw; z-index:20; background:#fff0c9; border:1px solid #b68633; border-radius:4px; padding:12px 16px; color:#422c00; }
+.trial-alert button { border:0; background:transparent; color:inherit; margin-left:12px; font-size:1.2rem; }
