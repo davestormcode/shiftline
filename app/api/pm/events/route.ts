@@ -2,6 +2,7 @@ import { ensureSchema, getSql } from "../../../../db";
 import { recordActivity } from "../../../../lib/activity";
 import { londonInputToIso } from "../../../../lib/london-time";
 import { hasPmSession } from "../../../../lib/pm-auth";
+import { LiveShiftError, liveShiftFailure } from "../../../../lib/live-shift";
 
 export const runtime = "nodejs";
 
@@ -109,8 +110,8 @@ async function readManagedEvents() {
 
 async function eventExists(eventId: string) {
   const sql = getSql();
-  const rows = await sql`SELECT id, name, pm_name, departure_at, archived_at FROM events WHERE id = ${eventId} LIMIT 1` as {
-    id: string; name: string; pm_name: string; departure_at: Date | null; archived_at: Date | null;
+  const rows = await sql`SELECT id, name, pm_name, departure_at, archived_at, shift_revision FROM events WHERE id = ${eventId} LIMIT 1` as {
+    id: string; name: string; pm_name: string; departure_at: Date | null; archived_at: Date | null; shift_revision: number;
   }[];
   return rows[0] ?? null;
 }
@@ -173,6 +174,20 @@ export async function PATCH(request: Request) {
     const currentEvent = await eventExists(eventId);
     if (!currentEvent) return Response.json({ error: "That GIFF was not found." }, { status: 404, headers: noStoreHeaders });
 
+    if (currentEvent.archived_at && action !== "restoreEvent" && action !== "archiveEvent") {
+      return Response.json({ error: "Restore this GIFF before editing it." }, { status: 409, headers: noStoreHeaders });
+    }
+    async function updateJobs(query: ReturnType<typeof sql>) {
+      const rows = await sql`
+        WITH writing AS (
+          UPDATE events SET updated_at = CURRENT_TIMESTAMP, shift_revision = shift_revision + 1
+          WHERE id = ${eventId} AND shift_revision = ${currentEvent.shift_revision} AND archived_at IS NULL RETURNING id
+        ), changed_jobs AS (${query})
+        SELECT id FROM writing
+      `;
+      if (!rows.length) throw new LiveShiftError(409, "The job list changed. Refresh the PM view and try again.");
+    }
+
     if (action === "reorderJobs") {
       const jobIds = Array.isArray(payload?.jobIds) ? payload.jobIds.filter((id): id is string => typeof id === "string") : [];
       if (jobIds.length === 0 || jobIds.some((id) => !isUuid(id)) || new Set(jobIds).size !== jobIds.length) {
@@ -183,15 +198,14 @@ export async function PATCH(request: Request) {
       if (eventJobs.length !== jobIds.length || eventJobs.some((job) => !submittedIds.has(job.id))) {
         return Response.json({ error: "The task list changed. Refresh the PM view and try again." }, { status: 409, headers: noStoreHeaders });
       }
-      await sql`
+      await updateJobs(sql`
         WITH ordered_jobs AS (
           SELECT job_id::uuid, position - 1 AS sort_order
           FROM json_array_elements_text(${JSON.stringify(jobIds)}::json) WITH ORDINALITY AS input(job_id, position)
         )
         UPDATE jobs SET sort_order = ordered_jobs.sort_order, updated_at = CURRENT_TIMESTAMP
-        FROM ordered_jobs WHERE jobs.id = ordered_jobs.job_id AND jobs.event_id = ${eventId}
-      `;
-      await sql`UPDATE events SET updated_at = CURRENT_TIMESTAMP WHERE id = ${eventId}`;
+        FROM ordered_jobs, writing WHERE jobs.id = ordered_jobs.job_id AND jobs.event_id = writing.id
+      `);
       await recordActivity(sql, { eventId, action: "tasks_reordered", actor: "PM", description: "Task running order changed" });
       return Response.json({ reorderedJobIds: jobIds, announcement: "Task running order saved" }, { headers: noStoreHeaders });
     }
@@ -203,7 +217,9 @@ export async function PATCH(request: Request) {
       let departureAt: string | null;
       try { departureAt = londonInputToIso(payload?.departureAt ?? null); }
       catch (reason) { return Response.json({ error: reason instanceof Error ? reason.message : "Choose a valid departure time." }, { status: 400, headers: noStoreHeaders }); }
-      await sql`UPDATE events SET name = ${name}, pm_name = ${pmName}, departure_at = ${departureAt}, updated_at = CURRENT_TIMESTAMP WHERE id = ${eventId}`;
+      const saved = await sql`UPDATE events SET name = ${name}, pm_name = ${pmName}, departure_at = ${departureAt},
+        shift_revision = shift_revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ${eventId} AND archived_at IS NULL RETURNING id`;
+      if (!saved.length) throw new LiveShiftError(409, "This GIFF is archived and read-only.");
       if (name !== currentEvent.name) await recordActivity(sql, { eventId, action: "giff_renamed", actor: "PM", description: `GIFF renamed from ${currentEvent.name} to ${name}` });
       if (pmName !== currentEvent.pm_name) await recordActivity(sql, { eventId, action: "pm_changed", actor: "PM", description: `Responsible PM changed to ${pmName}` });
       const oldDeparture = currentEvent.departure_at?.toISOString() ?? null;
@@ -231,20 +247,19 @@ export async function PATCH(request: Request) {
         return Response.json({ error: "Complete the task from the crew board so completion initials are recorded." }, { status: 400, headers: noStoreHeaders });
       }
       if (currentJob.status === "done") {
-        await sql`
+        await updateJobs(sql`
           UPDATE jobs SET title = ${title}, details = ${details}, priority = ${updatedPriority},
             assignee = ${assignee || null}, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL
-        `;
+          FROM writing WHERE jobs.id = ${jobId} AND jobs.event_id = writing.id AND jobs.archived_at IS NULL
+        `);
       } else {
-        await sql`
+        await updateJobs(sql`
           UPDATE jobs SET title = ${title}, details = ${details}, priority = ${updatedPriority}, assignee = ${assignee || null},
             status = ${updatedStatus}, done = FALSE, blocked_reason = ${blockedReason}, completed_by = NULL,
             completed_at = NULL, updated_at = CURRENT_TIMESTAMP
-          WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL
-        `;
+          FROM writing WHERE jobs.id = ${jobId} AND jobs.event_id = writing.id AND jobs.archived_at IS NULL
+        `);
       }
-      await sql`UPDATE events SET updated_at = CURRENT_TIMESTAMP WHERE id = ${eventId}`;
       await recordActivity(sql, { eventId, jobId, action: "task_edited", actor: "PM", description: `Task edited: ${title}` });
       if (updatedStatus !== currentJob.status) {
         await recordActivity(sql, { eventId, jobId, action: updatedStatus === "blocked" ? "task_blocked" : "task_unblocked", actor: "PM", description: updatedStatus === "blocked" ? `Task blocked: ${title}${blockedReason ? ` — ${blockedReason}` : ""}` : `Returned to Needs doing: ${title}` });
@@ -256,7 +271,8 @@ export async function PATCH(request: Request) {
 
     if (action === "archiveEvent" || action === "restoreEvent") {
       const archiving = action === "archiveEvent";
-      await sql`UPDATE events SET archived_at = ${archiving ? new Date().toISOString() : null}, updated_at = CURRENT_TIMESTAMP WHERE id = ${eventId}`;
+      await sql`UPDATE events SET archived_at = ${archiving ? new Date().toISOString() : null}, updated_at = CURRENT_TIMESTAMP,
+        shift_revision = shift_revision + 1 WHERE id = ${eventId}`;
       await recordActivity(sql, { eventId, action: archiving ? "giff_archived" : "giff_restored", actor: "PM", description: archiving ? `GIFF archived: ${currentEvent.name}` : `GIFF restored: ${currentEvent.name}` });
       return Response.json({ events: await readManagedEvents(), announcement: `${currentEvent.name} ${archiving ? "archived" : "restored"}` }, { headers: noStoreHeaders });
     }
@@ -268,14 +284,15 @@ export async function PATCH(request: Request) {
       const job = rows[0];
       if (!job) return Response.json({ error: "That task was not found." }, { status: 404, headers: noStoreHeaders });
       const archiving = action === "archiveJob";
-      await sql`UPDATE jobs SET archived_at = ${archiving ? new Date().toISOString() : null}, updated_at = CURRENT_TIMESTAMP WHERE id = ${jobId} AND event_id = ${eventId}`;
-      await sql`UPDATE events SET updated_at = CURRENT_TIMESTAMP WHERE id = ${eventId}`;
+      await updateJobs(sql`UPDATE jobs SET archived_at = ${archiving ? new Date().toISOString() : null}, updated_at = CURRENT_TIMESTAMP
+        FROM writing WHERE jobs.id = ${jobId} AND jobs.event_id = writing.id`);
       await recordActivity(sql, { eventId, jobId, action: archiving ? "task_archived" : "task_restored", actor: "PM", description: `Task ${archiving ? "archived" : "restored"}: ${job.title}` });
       return Response.json({ events: await readManagedEvents(), announcement: `${job.title} ${archiving ? "archived" : "restored"}` }, { headers: noStoreHeaders });
     }
 
     return Response.json({ error: "Unknown PM action." }, { status: 400, headers: noStoreHeaders });
   } catch (error) {
+    if (error instanceof LiveShiftError) return liveShiftFailure(error);
     console.error("Failed to update PM GIFF", error);
     return Response.json({ error: "We couldn’t save that change. Please try again." }, { status: 500, headers: noStoreHeaders });
   }

@@ -1,12 +1,12 @@
 # STORM GIFF
 
-STORM GIFF is a shared task board: site tasks, clear owners, nothing forgotten. An authenticated PM creates a private GIFF with the responsible PM’s name, adds priority-ranked tasks, optional details and an assignee, and the team checks them off with their initials. A live progress bar shows how close the GIFF is to being wrapped.
+STORM GIFF is a shared on-site job list. The PM prepares the work by shift, sets the running order and estimates the number of people and hours per job. Crew can tick off any available job on the live shift. The progress bar measures completed planned crew-hours and the job count shows how many tasks are left.
 
 Each GIFF lives at `/events/<event-id>`. The root page never lists GIFFs and the API only returns the GIFF identified by that unguessable link. Anyone with the full link can access that board, so treat the URL as the sharing credential.
 
-The protected PM control room lives at `/pm`. It is the only place where GIFF settings and existing tasks can be edited, departure times can be managed, running orders can be changed, and GIFFs or tasks can be archived, restored or permanently deleted. Successful sign-in is stored in a secure HTTP-only cookie for 12 hours. Failed logins are rate-limited persistently in PostgreSQL.
+PMs sign in at `/pm` to create and manage GIFFs. Each event has its own planning page at `/events/<event-id>/pm` with drag ordering, shifts, estimates and links for crew and screens. The event directory also holds departure times, activity and archive controls. Successful sign-in is stored in a secure HTTP-only cookie for 12 hours. Failed logins are rate-limited persistently in PostgreSQL.
 
-Crew links remain private sharing credentials. Crew can add tasks, complete them with initials, reopen them after confirmation, and mark them blocked. Archived GIFF links remain available as read-only records. Crew boards and PM control refresh in the background while they are visible; digital displays refresh every ten seconds.
+Crew can open `/events/<event-id>` from the crew pack or the QR on either screen. The presentation screen uses `/events/<event-id>/presentation` (16:9) and the portrait display uses `/events/<event-id>/display` (9:16). Both show the remaining jobs in PM order, paging when needed. Held jobs and other shifts are read-only for crew. Archived events remain available as read-only records.
 
 Vercel Preview deployments use an isolated `shiftline_preview` PostgreSQL database when `STORM_GIFF_DB_SCHEMA=storm_giff_preview` is scoped to the Preview environment. The flag is intentionally strict and creates/selects that fixed preview database without exposing credentials. Preview testing therefore cannot alter production GIFF records, even when both environments share the same Neon project. Never set this variable for Production.
 
@@ -42,6 +42,8 @@ pnpm run test
 ```
 
 ## Database migration, backup and recovery
+
+Migration `drizzle/0005_live_shifts.sql` adds day selection, order revision, location and crew-hour estimates. Existing jobs start on Day 1 with one planned crew-hour each. Their event and job IDs, completion history and previous task metadata are retained.
 
 Migration `drizzle/0004_operational_recovery.sql` is additive. It keeps every existing event UUID, private link, task, priority, assignee, completion record and completion timestamp. Existing incomplete tasks become `needs_doing`; existing completed tasks become `done`. New departure, archive, blocked-state, activity and login-rate-limit fields are added without dropping or renaming existing data.
 

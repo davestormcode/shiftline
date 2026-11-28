@@ -1,5 +1,5 @@
 import { ensureSchema, getSql } from "../../../db";
-import { recordActivity } from "../../../lib/activity";
+import { changeLiveShift, liveShiftFailure } from "../../../lib/live-shift";
 
 export const runtime = "nodejs";
 
@@ -52,11 +52,6 @@ function status(value: unknown, done: boolean): JobStatus {
   if (value === "blocked") return "blocked";
   if (value === "done" || done) return "done";
   return "needs_doing";
-}
-
-async function touchEvent(eventId: string) {
-  const sql = getSql();
-  await sql`UPDATE events SET updated_at = CURRENT_TIMESTAMP WHERE id = ${eventId}`;
 }
 
 async function readEvent(eventId: string) {
@@ -124,107 +119,20 @@ export async function GET(request: Request) {
   }
 }
 
+// Older crew packs and already-open screens can still submit a completion.
 export async function POST(request: Request) {
   try {
-    await ensureSchema();
-    const sql = getSql();
-    const payload = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    const action = text(payload?.action, 32);
-    const eventId = text(payload?.eventId, 64);
-    if (!isUuid(eventId)) return Response.json({ error: eventLinkError }, { status: 404, headers: noStoreHeaders });
-
-    const eventRows = await sql`SELECT id, archived_at FROM events WHERE id = ${eventId} LIMIT 1` as { id: string; archived_at: Date | null }[];
-    const currentEvent = eventRows[0];
-    if (!currentEvent) return Response.json({ error: eventLinkError }, { status: 404, headers: noStoreHeaders });
-    if (currentEvent.archived_at) {
-      return Response.json({ error: "This GIFF is archived and is now read-only." }, { status: 409, headers: noStoreHeaders });
+    const payload = await request.json().catch(() => null);
+    if (payload?.action !== "completeJob") {
+      return Response.json({ error: "Open the event PM page to change the plan." }, { status: 403, headers: noStoreHeaders });
     }
-
-    if (action === "createJob") {
-      const title = text(payload?.title, 140);
-      const details = text(payload?.details, 1200);
-      const assignee = text(payload?.assignee, 80);
-      const jobPriority = priority(payload?.priority);
-      if (!title) return Response.json({ error: "Add a short task title." }, { status: 400, headers: noStoreHeaders });
-      const jobId = crypto.randomUUID();
-      await sql`
-        INSERT INTO jobs (id, event_id, title, details, priority, sort_order, assignee, status, updated_at)
-        VALUES (
-          ${jobId}, ${eventId}, ${title}, ${details}, ${jobPriority},
-          COALESCE((SELECT MAX(sort_order) + 1 FROM jobs WHERE event_id = ${eventId} AND archived_at IS NULL), 0),
-          ${assignee || null}, 'needs_doing', CURRENT_TIMESTAMP
-        )
-      `;
-      await touchEvent(eventId);
-      await recordActivity(sql, { eventId, jobId, action: "task_created", actor: "Crew", description: `Task created: ${title}` });
-      return Response.json({ event: await readEvent(eventId), announcement: `Task added: ${title}` }, { status: 201, headers: noStoreHeaders });
+    const eventId = text(payload.eventId, 64);
+    const jobId = text(payload.jobId, 64);
+    const initials = text(payload.initials, 4).toUpperCase();
+    if (!isUuid(eventId) || !isUuid(jobId)) {
+      return Response.json({ error: "Choose a valid GIFF and task." }, { status: 400, headers: noStoreHeaders });
     }
-
-    const jobId = text(payload?.jobId, 64);
-    if (!isUuid(jobId)) return Response.json({ error: "Choose a valid task." }, { status: 400, headers: noStoreHeaders });
-    const jobRows = await sql`
-      SELECT id, title, status, done, blocked_reason, completed_by
-      FROM jobs
-      WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL
-      LIMIT 1
-    ` as { id: string; title: string; status: JobStatus; done: boolean; blocked_reason: string; completed_by: string | null }[];
-    const job = jobRows[0];
-    if (!job) return Response.json({ error: "That task does not belong to this GIFF." }, { status: 404, headers: noStoreHeaders });
-
-    if (action === "completeJob") {
-      const initials = text(payload?.initials, 4).toUpperCase();
-      if (!/^[A-Z0-9]{1,4}$/.test(initials)) {
-        return Response.json({ error: "Add 1–4 letters or numbers for your initials." }, { status: 400, headers: noStoreHeaders });
-      }
-      await sql`
-        UPDATE jobs SET done = TRUE, status = 'done', blocked_reason = '', completed_by = ${initials},
-          completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL
-      `;
-      await touchEvent(eventId);
-      await recordActivity(sql, { eventId, jobId, action: "task_completed", actor: initials, description: `${initials} completed: ${job.title}` });
-      return Response.json({ event: await readEvent(eventId), announcement: `${job.title} marked done by ${initials}` }, { headers: noStoreHeaders });
-    }
-
-    if (action === "reopenJob") {
-      await sql`
-        UPDATE jobs SET done = FALSE, status = 'needs_doing', blocked_reason = '', completed_by = NULL,
-          completed_at = NULL, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL
-      `;
-      await touchEvent(eventId);
-      await recordActivity(sql, { eventId, jobId, action: "completion_undone", actor: job.completed_by || "Crew", description: `Completion undone: ${job.title}` });
-      return Response.json({ event: await readEvent(eventId), announcement: `${job.title} returned to Needs doing` }, { headers: noStoreHeaders });
-    }
-
-    if (action === "blockJob") {
-      const blockedReason = text(payload?.blockedReason, 240);
-      await sql`
-        UPDATE jobs SET done = FALSE, status = 'blocked', blocked_reason = ${blockedReason},
-          completed_by = NULL, completed_at = NULL, updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL
-      `;
-      await touchEvent(eventId);
-      await recordActivity(sql, {
-        eventId, jobId, action: "task_blocked", actor: "Crew",
-        description: blockedReason ? `Task blocked: ${job.title} — ${blockedReason}` : `Task blocked: ${job.title}`,
-      });
-      return Response.json({ event: await readEvent(eventId), announcement: `${job.title} marked blocked` }, { headers: noStoreHeaders });
-    }
-
-    if (action === "unblockJob") {
-      await sql`
-        UPDATE jobs SET done = FALSE, status = 'needs_doing', blocked_reason = '', updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL
-      `;
-      await touchEvent(eventId);
-      await recordActivity(sql, { eventId, jobId, action: "task_unblocked", actor: "Crew", description: `Returned to Needs doing: ${job.title}` });
-      return Response.json({ event: await readEvent(eventId), announcement: `${job.title} returned to Needs doing` }, { headers: noStoreHeaders });
-    }
-
-    return Response.json({ error: "Unknown action." }, { status: 400, headers: noStoreHeaders });
-  } catch (error) {
-    console.error("Failed to update event board", error);
-    return Response.json({ error: "That update didn’t stick. Please try again." }, { status: 500, headers: noStoreHeaders });
-  }
+    await changeLiveShift(eventId, { type: "complete", id: jobId, initials }, 0);
+    return Response.json({ event: await readEvent(eventId), announcement: "Task marked done." }, { headers: noStoreHeaders });
+  } catch (error) { return liveShiftFailure(error); }
 }

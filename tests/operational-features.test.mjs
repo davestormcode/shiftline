@@ -59,8 +59,8 @@ test("PM auth, rate limiting, editing, archive, activity and crew permissions ar
   assert.match(pmApi, /londonInputToIso/);
   assert.doesNotMatch(boardApi, /action === "updateJob"/);
   assert.doesNotMatch(boardApi, /DELETE FROM jobs|DELETE FROM events/);
-  assert.match(boardApi, /action === "blockJob"/);
-  assert.match(boardApi, /action === "unblockJob"/);
+  assert.match(boardApi, /payload\?\.action !== "completeJob"/);
+  assert.match(boardApi, /changeLiveShift\(eventId, \{ type: "complete"/);
   assert.match(migration, /UPDATE "jobs" SET "status" = 'done' WHERE "done" = true/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS "activity"/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS "pm_login_attempts"/);

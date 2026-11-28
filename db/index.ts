@@ -75,6 +75,15 @@ export async function ensureSchema() {
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS blocked_reason TEXT NOT NULL DEFAULT ''`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP`;
+    await sql`ALTER TABLE events
+      ADD COLUMN IF NOT EXISTS shift_days JSONB NOT NULL DEFAULT '[{"id":"day-1","label":"Day 1"}]'::jsonb,
+      ADD COLUMN IF NOT EXISTS active_shift TEXT NOT NULL DEFAULT 'day-1',
+      ADD COLUMN IF NOT EXISTS shift_revision INTEGER NOT NULL DEFAULT 0`;
+    await sql`ALTER TABLE jobs
+      ADD COLUMN IF NOT EXISTS shift_day TEXT NOT NULL DEFAULT 'day-1',
+      ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS people INTEGER NOT NULL DEFAULT 1,
+      ADD COLUMN IF NOT EXISTS hours DOUBLE PRECISION NOT NULL DEFAULT 1`;
     await sql`UPDATE jobs SET status = 'done' WHERE done = TRUE AND status <> 'done'`;
     await sql`CREATE TABLE IF NOT EXISTS activity (
       id UUID PRIMARY KEY,

@@ -3,12 +3,14 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 test("includes the finished STORM GIFF app shell, PM area, display, metadata, and genuine brand system", async () => {
-  const [layout, openGraphImage, board, digitalDisplay, digitalDisplayPage, pmPage, pmDashboard, styles, stormBrand, stormLogo, themeToggle] = await Promise.all([
+  const [layout, openGraphImage, board, digitalDisplay, digitalDisplayPage, eventView, presentationPage, pmPage, pmDashboard, styles, stormBrand, stormLogo, themeToggle] = await Promise.all([
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/opengraph-image.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/shift-board.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/digital-display.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/trial/crew-panel.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/trial/display-panel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/events/[eventId]/display/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/events/event-view.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/events/[eventId]/presentation/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/pm/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/pm/pm-dashboard.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
@@ -37,43 +39,24 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(styles, /STORM platform alignment/);
   assert.match(themeToggle, /storm-giff-theme:v1/);
   assert.match(themeToggle, /prefers-color-scheme: dark/);
-  assert.match(board, /ThemeToggle/);
   assert.match(pmDashboard, /ThemeToggle/);
-  assert.match(board, /STORM/);
-  assert.match(board, /GIFF/);
-  assert.match(board, /Open PM control room/);
-  assert.doesNotMatch(board, /Start a GIFF/);
-  assert.match(board, /Add a task/);
-  assert.match(board, /htmlFor="job-title">Task/);
-  assert.match(board, /Crew link/);
-  assert.match(board, /Digital display link/);
-  assert.match(board, /1080 × 1920/);
-  assert.match(board, /\/events\/\$\{boardEvent\.id\}\$\{suffix\}/);
+  assert.match(board, /Ready to do/);
+  assert.match(board, /Event PM control/);
+  assert.match(board, /type: "complete"/);
+  assert.match(board, /active && !readOnly/);
   assert.match(board, /Assigned to/);
   assert.match(board, /High priority/);
-  assert.match(board, /Needs doing/);
-  assert.match(board, /job-card-action/);
-  assert.match(board, /> Add task/);
-  assert.match(board, /playCompletionPing/);
-  assert.match(board, /AudioContext/);
-  assert.match(board, /Undo this completion/);
-  assert.match(board, /Undo completion/);
-  assert.match(board, /PM dashboard/);
-  assert.match(digitalDisplay, /tasksPerPage = 10/);
-  assert.match(styles, /grid-template-rows: repeat\(10, minmax\(0, 1fr\)\)/);
   assert.match(digitalDisplay, /QRCodeSVG/);
-  assert.match(digitalDisplay, /Crew link QR code/);
-  assert.match(digitalDisplay, /Scan to update/);
+  assert.match(digitalDisplay, /Crew job list QR code/);
   assert.match(digitalDisplay, /marginSize=\{4\}/);
-  assert.match(digitalDisplay, /8_000/);
-  assert.match(digitalDisplay, /Task page/);
-  assert.match(digitalDisplay, /10_000/);
-  assert.match(digitalDisplay, /Live output · updates every 10 seconds/);
-  assert.doesNotMatch(digitalDisplay, /Recently completed/);
-  assert.match(digitalDisplayPage, /DigitalDisplay/);
-  assert.match(digitalDisplayPage, /crewUrl/);
-  assert.match(digitalDisplayPage, /headers\(\)/);
-  assert.match(digitalDisplayPage, /index: false/);
+  assert.match(digitalDisplay, /ResizeObserver/);
+  assert.match(digitalDisplay, /Running order/);
+  assert.doesNotMatch(digitalDisplay, /Up next/);
+  assert.match(digitalDisplayPage, /view="portrait"/);
+  assert.match(presentationPage, /view="landscape"/);
+  assert.match(eventView, /hasPmSession/);
+  assert.match(eventView, /liveCrewUrl=\{crewUrl\}/);
+  assert.match(eventView, /index: false/);
   assert.match(pmPage, /PmDashboard/);
   assert.match(pmDashboard, /Live GIFFs/);
   assert.match(pmDashboard, /Create a GIFF/);
@@ -124,7 +107,7 @@ test("uses event-scoped shared storage and ships no starter preview", async () =
   assert.match(schema, /pmName/);
   assert.match(schema, /sortOrder/);
   assert.match(page, /LandingPage/);
-  assert.match(eventPage, /eventId/);
+  assert.match(eventPage, /view="crew"/);
   assert.match(api, /WHERE event_id = \$\{eventId\}/);
   assert.match(api, /CASE WHEN status = 'done' THEN 1 ELSE 0 END ASC/);
   assert.match(api, /completed_at END DESC NULLS LAST/);

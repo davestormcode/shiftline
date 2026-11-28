@@ -1,9 +1,12 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const events = pgTable("events", {
   id: uuid("id").primaryKey(),
   name: text("name").notNull(),
   pmName: text("pm_name").notNull().default(""),
+  shiftDays: jsonb("shift_days").$type<{id:string;label:string}[]>().notNull().default([{id:"day-1",label:"Day 1"}]),
+  activeShift: text("active_shift").notNull().default("day-1"),
+  shiftRevision: integer("shift_revision").notNull().default(0),
   departureAt: timestamp("departure_at", { withTimezone: true }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -19,6 +22,10 @@ export const jobs = pgTable(
       .references(() => events.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     details: text("details").notNull().default(""),
+    shiftDay: text("shift_day").notNull().default("day-1"),
+    location: text("location").notNull().default(""),
+    people: integer("people").notNull().default(1),
+    hours: doublePrecision("hours").notNull().default(1),
     priority: text("priority").notNull().default("normal"),
     sortOrder: integer("sort_order").notNull().default(0),
     assignee: text("assignee"),

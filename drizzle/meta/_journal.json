@@ -36,6 +36,13 @@
       "when": 1786622400000,
       "tag": "0004_operational_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795852800000,
+      "tag": "0005_live_shifts",
+      "breakpoints": true
     }
   ]
 }

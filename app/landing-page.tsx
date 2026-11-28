@@ -34,7 +34,7 @@ export default function LandingPage() {
               <em>GIFF</em>
             </h1>
             <p className="landing-intro">
-              Site tasks. Clear owners. Nothing forgotten. One live running order that keeps every crew member moving.
+              See what needs doing on site. The PM sets the running order and the crew tick jobs off as they finish.
             </p>
             <div className="landing-cta-row">
               <Link className="landing-primary" href="/pm">
@@ -64,7 +64,7 @@ export default function LandingPage() {
           </li>
           <li>
             <span>02</span>
-            <div><strong>Name the owner</strong><p>Every task has a clear person or team responsible for getting it over the line.</p></div>
+            <div><strong>Share the shift</strong><p>Open the crew link on a phone, or put the running order on the room screens.</p></div>
           </li>
           <li>
             <span>03</span>
@@ -75,7 +75,7 @@ export default function LandingPage() {
 
       <footer className="landing-footer">
         <StormBrand className="footer-storm-brand" />
-        <p>Site tasks. Clear owners. Nothing forgotten.</p>
+        <p>One running order for the crew.</p>
         <Link href="/pm">Enter PM control <span aria-hidden="true">→</span></Link>
       </footer>
     </main>

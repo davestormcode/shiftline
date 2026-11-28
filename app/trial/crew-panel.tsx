@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import StormBrand from "../storm-brand";
 import { progress, type TrialAction, type TrialBoard, type TrialTask } from "./model";
 import "./crew-panel.css";
@@ -9,6 +9,9 @@ type CrewPanelProps = {
   board: TrialBoard;
   send: (action: TrialAction) => Promise<void>;
   busy: boolean;
+  readOnly?: boolean;
+  pmHref?: string;
+  eventInfo?: ReactNode;
 };
 
 function durationLabel(hours: number) {
@@ -29,10 +32,14 @@ function JobList({ tasks, onComplete, busy = false }: {
         <li key={task.id}>
           <div className="tc-job-content">
             <strong>{task.title}</strong>
+            {task.details && <p>{task.details}</p>}
             <p>
               {task.location && <span>{task.location}</span>}
               <span>{task.people} {task.people === 1 ? "person" : "people"} · {durationLabel(task.hours)}</span>
               {task.done && task.completedBy && <span>Done by {task.completedBy}</span>}
+              {task.assignee && <span>Assigned to {task.assignee}</span>}
+              {task.priority === "high" && <span>High priority</span>}
+              {task.waiting && task.blockedReason && <span>Waiting · {task.blockedReason}</span>}
             </p>
           </div>
           {onComplete && (
@@ -47,7 +54,7 @@ function JobList({ tasks, onComplete, busy = false }: {
   );
 }
 
-export default function CrewPanel({ board, send, busy }: CrewPanelProps) {
+export default function CrewPanel({ board, send, busy, readOnly, pmHref, eventInfo }: CrewPanelProps) {
   const [previewDay, setPreviewDay] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -84,6 +91,7 @@ export default function CrewPanel({ board, send, busy }: CrewPanelProps) {
       <header className="tc-top"><div className="tc-wrap"><StormBrand /><span>Crew view</span></div></header>
       <div className="tc-wrap tc-main">
         <h1>{board.name}</h1>
+        {eventInfo}
         <label className="tc-shift">
           <span>Shift</span>
           <select value={day.id} onChange={event => selectDay(event.target.value)}>
@@ -102,7 +110,7 @@ export default function CrewPanel({ board, send, busy }: CrewPanelProps) {
         {canSearch && <input type="search" className="tc-search" aria-label="Find a job or location" placeholder="Find a job or location" value={query} onChange={event => setQuery(event.target.value)} />}
         <section className="tc-section" aria-label={active ? "Ready to do" : "Planned jobs"}>
           <div className="tc-heading"><h2>{active ? "Ready to do" : "Planned jobs"}</h2><span>{ready.length}</span></div>
-          {ready.length > 0 ? <JobList tasks={ready} onComplete={active ? complete : undefined} busy={busy} /> : (
+          {ready.length > 0 ? <JobList tasks={ready} onComplete={active && !readOnly ? complete : undefined} busy={busy} /> : (
             <p className="tc-empty">{search ? "No matching jobs in this list." : summary.total === 0 ? "The PM hasn’t added any jobs to this shift yet." : summary.remaining === 0 ? "Shift complete. Thanks, team." : "The remaining jobs are waiting for the PM to release them."}</p>
           )}
         </section>
@@ -115,6 +123,7 @@ export default function CrewPanel({ board, send, busy }: CrewPanelProps) {
           <summary>Completed <span>{done.length}</span></summary>
           <JobList tasks={done} />
         </details>}
+        {pmHref && <a className="tc-pm-link" href={pmHref}>Event PM control</a>}
       </div>
     </div>
   );

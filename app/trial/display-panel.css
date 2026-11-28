@@ -30,13 +30,13 @@
   border-top: 0.34cqw solid #bd232b;
   padding: 1.6cqw 2.6cqw 1.7cqw;
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 1.1cqw;
 }
 
 .giff-screen :is(h1, h2, h3, p) { margin: 0; }
 .giff-screen-header, .giff-screen-progress-line, .giff-screen-stats,
-.giff-screen-queue-bar, .giff-screen-pagination, .giff-screen-next > div {
+.giff-screen-queue-bar, .giff-screen-pagination {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -81,7 +81,7 @@
 
 .giff-screen-progress { background: #1d302b; padding: 0.7cqw 1.25cqw; }
 .giff-screen-progress-line { align-items: end; }
-.giff-screen-progress h2, .giff-screen-next h2 {
+.giff-screen-progress h2 {
   color: #95e7b4;
   font-size: 0.9cqw;
   letter-spacing: 0.07em;
@@ -114,16 +114,6 @@
 .giff-screen-stats { font-size: 0.95cqw; color: #d2dfd8; line-height: 1.3; }
 .giff-screen-stats b { padding-inline: 0.2em; }
 
-.giff-screen-next {
-  align-self: start;
-  border-left: 0.28cqw solid #e24b52;
-  background: #27292c;
-  padding: 0.68cqw 1.1cqw;
-}
-.giff-screen-next h2 { color: #ffb5b8; }
-.giff-screen-next > div { justify-content: flex-start; align-items: baseline; gap: 0.8cqw; }
-.giff-screen-next h3 { font-size: 1.85cqw; font-weight: 720; line-height: 1.13; overflow-wrap: anywhere; }
-.giff-screen-next p { font-size: 1.06cqw; color: #c6cace; line-height: 1.25; overflow-wrap: anywhere; }
 .giff-screen-number {
   flex: none;
   color: #bac1c5;
@@ -132,6 +122,7 @@
   letter-spacing: 0.03em;
 }
 .giff-screen-idle h2 { font-size: 1.65cqw; text-transform: none; letter-spacing: -0.02em; color: #fff; }
+.giff-screen-idle p { font-size: 1.06cqw; color: #c6cace; line-height: 1.25; }
 
 .giff-screen-queue { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .giff-screen-queue-bar { gap: var(--gap); min-height: 2.15cqw; padding-bottom: 0.36cqw; }
@@ -186,15 +177,12 @@
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-qr svg { width: 14cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-qr span { margin-top: 0.5cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-progress { padding: 1.9cqw 2.5cqw; }
-.giff-screen-frame[data-orientation="portrait"] :is(.giff-screen-progress h2, .giff-screen-next h2) { font-size: 1.95cqw; }
+.giff-screen-frame[data-orientation="portrait"] .giff-screen-progress h2 { font-size: 1.95cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-progress-line p { font-size: 3.35cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-progress-line strong { font-size: 6cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-progress progress { height: 1.1cqw; margin: 1.3cqw 0 0.8cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-stats { font-size: 2.2cqw; }
-.giff-screen-frame[data-orientation="portrait"] .giff-screen-next { border-left-width: 0.65cqw; padding: 1.65cqw 2.4cqw; }
-.giff-screen-frame[data-orientation="portrait"] .giff-screen-next > div { gap: 1.55cqw; }
-.giff-screen-frame[data-orientation="portrait"] .giff-screen-next h3 { font-size: 4.1cqw; }
-.giff-screen-frame[data-orientation="portrait"] .giff-screen-next p { font-size: 2.6cqw; }
+.giff-screen-frame[data-orientation="portrait"] .giff-screen-idle p { font-size: 2.6cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-idle h2 { font-size: 3.6cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-queue-bar { min-height: 5.6cqw; padding-bottom: 1cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-queue-bar h2 { font-size: 3.5cqw; }

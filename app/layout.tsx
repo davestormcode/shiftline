@@ -13,17 +13,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: "STORM GIFF — Site tasks. Clear owners. Nothing forgotten.",
-    description: "Private GIFF task boards for priorities, assignees, team initials and live progress.",
+    description: "Plan each shift, share the running order with the crew and see how much work is complete.",
     openGraph: {
       title: "STORM GIFF — Site tasks. Clear owners. Nothing forgotten.",
-      description: "A private GIFF task board that keeps the whole team clear and accountable.",
+      description: "Plan each shift, share the running order with the crew and see how much work is complete.",
       type: "website",
       images: [{ url: previewImage, width: 1200, height: 630, alt: "STORM GIFF team progress board" }],
     },
     twitter: {
       card: "summary_large_image",
       title: "STORM GIFF — Site tasks. Clear owners. Nothing forgotten.",
-      description: "A private GIFF task board that keeps the whole team clear and accountable.",
+      description: "Plan each shift, share the running order with the crew and see how much work is complete.",
       images: [previewImage],
     },
   };

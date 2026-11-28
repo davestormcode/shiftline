@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import StormBrand from "../storm-brand";
 import { progress, type TrialAction, type TrialBoard, type TrialTask } from "./model";
 import "./pm-panel.css";
@@ -10,6 +10,8 @@ type PmProps = {
   send: (action: TrialAction) => Promise<void>;
   busy: boolean;
   links: Record<"crew" | "landscape" | "portrait", string>;
+  dashboardHref?: string;
+  eventInfo?: ReactNode;
 };
 type Save = (action: TrialAction) => Promise<boolean>;
 
@@ -44,7 +46,7 @@ function JobEditor({ task, days, busy, send, onClose }: {
   return (
     <form className="tpm-editor" onSubmit={save} aria-label={`Edit ${task.title}`}>
       <fieldset disabled={busy}>
-        <label>Job name<input autoFocus name="title" maxLength={120} required defaultValue={task.title} /></label>
+        <label>Job name<input autoFocus name="title" maxLength={140} required defaultValue={task.title} /></label>
         <div className="tpm-estimates">
           <label>Day<select aria-label="Day" name="day" defaultValue={task.day}>{days.map(day => <option key={day.id} value={day.id}>{day.label}</option>)}</select></label>
           <label>Location<input name="location" maxLength={80} defaultValue={task.location} /></label>
@@ -135,7 +137,7 @@ function EventLinks({ links }: Pick<PmProps, "links">) {
   );
 }
 
-export default function PmPanel({ board, send, busy, links }: PmProps) {
+export default function PmPanel({ board, send, busy, links, eventInfo, dashboardHref }: PmProps) {
   const [selectedDayLabel, setSelectedDayLabel] = useState("");
   const [addingDay, setAddingDay] = useState(false);
   const [editing, setEditing] = useState("");
@@ -183,13 +185,14 @@ export default function PmPanel({ board, send, busy, links }: PmProps) {
   return (
     <div className="trial-pm">
       <header className="tpm-header">
-        <div className="tpm-header-inner"><StormBrand /><span className="tpm-header-label">PM control</span></div>
+        <div className="tpm-header-inner"><StormBrand />{dashboardHref ? <a className="tpm-header-label" href={dashboardHref}>All GIFFs</a> : <span className="tpm-header-label">PM control</span>}</div>
       </header>
       <main className="tpm-main">
         <div className="tpm-title">
           <div><p>Event control</p><h1>{board.name}</h1></div>
           <a href="#tpm-event-links" className="tpm-links-shortcut">Event links ↓</a>
         </div>
+        {eventInfo}
         <div className="tpm-daybar">
           <label>Plan day
             <select aria-label="Plan day" value={day.label} onChange={e => { setSelectedDayLabel(e.target.value); setEditing(""); setAnnouncement(""); setError(""); }} disabled={busy}>

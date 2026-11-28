@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import StormBrand from "../storm-brand";
 import { progress, type TrialBoard } from "./model";
@@ -10,6 +10,7 @@ type DisplayProps = {
   board: TrialBoard;
   orientation: "landscape" | "portrait";
   crewUrl: string;
+  eventInfo?: ReactNode;
 };
 
 type ListedJob = { task: TrialBoard["tasks"][number]; number: number };
@@ -127,12 +128,11 @@ function JobQueue({ jobs, orientation }: { jobs: ListedJob[]; orientation: Displ
   );
 }
 
-export default function DisplayPanel({ board, orientation, crewUrl }: DisplayProps) {
+export default function DisplayPanel({ board, orientation, crewUrl, eventInfo }: DisplayProps) {
   const jobs = useMemo(() => board.tasks.filter((task) => task.day === board.activeDay)
     .map((task, index) => ({ task, number: index + 1 })), [board.tasks, board.activeDay]);
-  const first = jobs.find(({ task }) => !task.done && !task.waiting);
-  const others = useMemo(() => jobs.filter(({ task }) => !task.done && task.id !== first?.task.id), [jobs, first]);
-  const waiting = jobs.filter(({ task }) => !task.done && task.waiting).length;
+  const outstanding = useMemo(() => jobs.filter(({ task }) => !task.done), [jobs]);
+  const waiting = outstanding.filter(({ task }) => task.waiting).length;
   const day = board.days.find((d) => d.id === board.activeDay);
   const { done, total, percent } = progress(board, board.activeDay);
   const ready = total - done - waiting;
@@ -147,6 +147,7 @@ export default function DisplayPanel({ board, orientation, crewUrl }: DisplayPro
               <StormBrand />
               <h1>{board.name}</h1>
               {day && <p>{day.label}</p>}
+              {eventInfo}
             </div>
             {crewUrl && <a className="giff-screen-qr" href={crewUrl} aria-label="Open the crew job list">
               <QRCodeSVG value={crewUrl} level="M" size={160} marginSize={4} title="Crew job list QR code" />
@@ -164,16 +165,10 @@ export default function DisplayPanel({ board, orientation, crewUrl }: DisplayPro
               <span>{Number(hoursLeft.toFixed(2))} crew-hours left</span>
             </div>
           </section>
-          {first ? <section className="giff-screen-next">
-            <h2>Up next</h2>
-            <div><span className="giff-screen-number">{String(first.number).padStart(2, "0")}</span>
-              <h3>{first.task.title}</h3></div>
-            {first.task.location && <p>{first.task.location}</p>}
-          </section> : <section className="giff-screen-next giff-screen-idle">
-            <h2>{!total ? "No jobs planned for this shift" : waiting ? "Waiting for jobs to be released" : "Shift complete"}</h2>
-            {total > 0 && !waiting && <p>All {total} jobs are complete.</p>}
+          {outstanding.length ? <JobQueue key={board.activeDay + orientation} jobs={outstanding} orientation={orientation} /> : <section className="giff-screen-idle">
+            <h2>{total ? "Shift complete" : "No jobs planned for this shift"}</h2>
+            {total > 0 && <p>All {total} jobs are complete.</p>}
           </section>}
-          {others.length > 0 && <JobQueue key={board.activeDay + orientation} jobs={others} orientation={orientation} />}
         </div>
       </div>
     </main>

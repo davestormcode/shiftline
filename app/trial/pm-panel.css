@@ -19,6 +19,8 @@
 }
 .trial-pm .tpm-header-label, .trial-pm .tpm-title p { font-weight: 700; text-transform: uppercase; letter-spacing: .13em; font-size: 11px; }
 .trial-pm .tpm-header-label { color: #e4e7e8; }
+.trial-pm a.tpm-header-label { padding-block: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.trial-pm .event-board-info { margin-top: 8px; color: var(--tpm-muted); font-size: 14px; }
 .trial-pm .tpm-main { padding: clamp(24px, 3vw, 40px) 0 50px; }
 .trial-pm .tpm-title p { color: #922026; margin-bottom: 6px; }
 .trial-pm .tpm-title { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 18px; }

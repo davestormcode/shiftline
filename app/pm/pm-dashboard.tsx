@@ -41,7 +41,7 @@ function versionOf(events: ManagedEvent[]) {
   return events.map((event) => `${event.id}:${event.updatedAt}:${event.archived}`).join("|");
 }
 
-export default function PmDashboard() {
+export default function PmDashboard({ returnEvent }: { returnEvent?: string }) {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [configured, setConfigured] = useState(true);
   const [events, setEvents] = useState<ManagedEvent[]>([]);
@@ -98,14 +98,17 @@ export default function PmDashboard() {
         if (controller.signal.aborted) return;
         setConfigured(session.configured !== false);
         setAuthenticated(Boolean(session.authenticated));
-        if (session.authenticated) await loadEvents(false, controller.signal);
+        if (session.authenticated) {
+          if (returnEvent) window.location.replace(`/events/${returnEvent}/pm`);
+          else await loadEvents(false, controller.signal);
+        }
       } catch (reason) {
         if (reason instanceof Error && reason.name !== "AbortError") setError(reason.message);
       }
     }
     void openDashboard();
     return () => controller.abort();
-  }, []);
+  }, [returnEvent]);
 
   useEffect(() => {
     if (!authenticated) return;
@@ -153,6 +156,10 @@ export default function PmDashboard() {
     setBusy(true); setError("");
     try {
       await readJson<SessionResponse>(await fetch("/api/pm/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ accessCode }) }));
+      if (returnEvent) {
+        window.location.replace(`/events/${returnEvent}/pm`);
+        return;
+      }
       setAuthenticated(true); setAccessCode(""); await loadEvents(); setAnnouncement("PM access opened.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Please try again."); }
     finally { setBusy(false); }
@@ -188,6 +195,7 @@ export default function PmDashboard() {
       if (!data.createdEvent) throw new Error("The GIFF was created without a private link.");
       setEvents((current) => [data.createdEvent!, ...current]);
       setNewGiffName(""); setNewGiffPmName(""); setNewDepartureAt(""); setCreatingGiff(false); setAnnouncement(data.announcement || "GIFF created.");
+      window.location.assign(`/events/${data.createdEvent.id}/pm`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Please try again."); }
     finally { setBusy(false); }
   }
@@ -311,7 +319,7 @@ export default function PmDashboard() {
         ) : !authenticated ? (
           <section className="pm-login-card">
             <div className="pm-login-mark" aria-hidden="true">PM</div><p className="eyebrow">STORM OPERATIONS</p><h1>PM control room</h1>
-            <p>Sign in to manage every live and archived GIFF.</p>
+            <p>{returnEvent ? "Sign in to open this event’s PM controls." : "Sign in to manage every live and archived GIFF."}</p>
             {configured ? <form onSubmit={signIn}><label htmlFor="pm-access-code">PM access code</label><input ref={accessCodeRef} id="pm-access-code" type="password" value={accessCode} onChange={(event) => setAccessCode(event.target.value)} autoComplete="current-password" disabled={busy} /><button className="primary-button" type="submit" disabled={busy || !accessCode.trim()}>{busy ? "Signing in…" : "Open GIFF control"}<span aria-hidden="true">→</span></button></form> : <div className="pm-config-note" role="alert">PM access is not configured.</div>}
           </section>
         ) : (
@@ -340,14 +348,14 @@ export default function PmDashboard() {
                   const expanded = expandedEventIds.has(managedEvent.id);
                   const activity = loadedActivity[managedEvent.id] ?? managedEvent.recentActivity;
                   return (
-                    <article className={`pm-event-card ${expanded ? "is-expanded" : ""} ${managedEvent.archived ? "is-archived" : ""}`} key={managedEvent.id}>
+                    <article id={`event-${managedEvent.id}`} className={`pm-event-card ${expanded ? "is-expanded" : ""} ${managedEvent.archived ? "is-archived" : ""}`} key={managedEvent.id}>
                       <header>
                         <button className="pm-event-toggle" type="button" aria-expanded={expanded} aria-controls={`pm-event-details-${managedEvent.id}`} onClick={() => toggleEventTasks(managedEvent.id)}>
                           <span className="pm-event-toggle-copy"><span className="pm-event-date">{managedEvent.archived ? "Archived" : `Opened ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(managedEvent.createdAt))}`}</span><span className="pm-event-name">{managedEvent.name}</span><span className="pm-event-owner">PM: {managedEvent.pmName || "Not assigned"}{managedEvent.departureAt ? ` · Leave at ${londonLeaveTime(managedEvent.departureAt)}` : ""}</span></span>
                           <span className="pm-event-toggle-meta"><span>{completed} of {jobs.length} complete · {blocked} blocked</span><span className="pm-event-toggle-action">{expanded ? "Hide controls" : "Show controls"}<span className="pm-event-toggle-icon" aria-hidden="true">+</span></span></span>
                         </button>
                         <div className="pm-event-actions">
-                          <Link className="pm-open-board" href={`/events/${managedEvent.id}`}>Open GIFF <span aria-hidden="true">↗</span></Link>
+                          <Link className="pm-open-board" prefetch={false} href={`/events/${managedEvent.id}${managedEvent.archived ? "" : "/pm"}`}>{managedEvent.archived ? "View archived board" : "Open event PM control"} <span aria-hidden="true">↗</span></Link>
                           {!managedEvent.archived && <button className="pm-edit-button" type="button" onClick={() => setEditingEvent(managedEvent)}>Edit</button>}
                           {managedEvent.archived ? <><button className="pm-restore-button" type="button" onClick={() => void pmAction({ action: "restoreEvent", eventId: managedEvent.id })}>Restore</button><button className="pm-delete-event" type="button" onClick={() => { setEventToDelete(managedEvent); setDeleteConfirmation(""); }}>Delete permanently</button></> : <button className="pm-archive-button" type="button" onClick={() => setEventToArchive(managedEvent)}>Archive GIFF</button>}
                         </div>

@@ -8,6 +8,10 @@ export type TrialTask = {
   waiting: boolean;
   done: boolean;
   completedBy: string;
+  details?: string;
+  assignee?: string | null;
+  blockedReason?: string;
+  priority?: "high" | "normal" | "low";
 };
 
 export type TrialBoard = {
@@ -74,10 +78,10 @@ export function applyAction(board: TrialBoard, action: TrialAction): TrialBoard 
     if (action.type === "add") {
       requireInput(Array.isArray(action.titles) && action.titles.length > 0 && action.titles.length <= 60, "Add between 1 and 60 jobs at a time.");
       requireInput(board.tasks.length + action.titles.length <= 200, "This trial supports up to 200 jobs.");
-      const added = action.titles.map(value => ({ id: crypto.randomUUID(), ...fields, title: clean(value, 120, true, "job title"), waiting: false, done: false, completedBy: "" }));
+      const added = action.titles.map(value => ({ id: crypto.randomUUID(), ...fields, title: clean(value, 140, true, "job title"), waiting: false, done: false, completedBy: "" }));
       return { ...board, tasks: [...board.tasks, ...added] };
     }
-    const title = clean(action.title, 120, true, "job title");
+    const title = clean(action.title, 140, true, "job title");
     requireInput(typeof action.waiting === "boolean" && board.tasks.some(t => t.id === action.id), "Choose a job on this board.");
     return { ...board, tasks: board.tasks.map(t => t.id === action.id ? { ...t, ...fields, title, waiting: action.waiting } : t) };
   }
