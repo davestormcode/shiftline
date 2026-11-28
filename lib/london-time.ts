@@ -18,9 +18,9 @@ function parts(date: Date) {
 
 export function londonInputToIso(value: unknown) {
   if (value === null || value === "") return null;
-  if (typeof value !== "string") throw new Error("Choose a valid site departure date and time.");
+  if (typeof value !== "string") throw new Error("Choose a valid ready-by date and time.");
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value.trim());
-  if (!match) throw new Error("Choose a valid site departure date and time.");
+  if (!match) throw new Error("Choose a valid ready-by date and time.");
   const [, year, month, day, hour, minute] = match.map(Number);
   const desiredUtc = Date.UTC(year, month - 1, day, hour, minute);
   let candidate = desiredUtc;
@@ -31,7 +31,7 @@ export function londonInputToIso(value: unknown) {
   }
   const shown = parts(new Date(candidate));
   if (shown.year !== year || shown.month !== month || shown.day !== day || shown.hour !== hour || shown.minute !== minute) {
-    throw new Error("That local time does not exist in Europe/London because the clocks change then.");
+    throw new Error("Choose a valid date and London time. That local time does not exist.");
   }
   return new Date(candidate).toISOString();
 }
@@ -50,4 +50,13 @@ export function londonLeaveTime(value: string) {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(value));
+}
+
+const readyByFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London", weekday: "short", day: "numeric", month: "short",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+export function formatReadyBy(value: string) {
+  return readyByFormatter.format(new Date(value));
 }

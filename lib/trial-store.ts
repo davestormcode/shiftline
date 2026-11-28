@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { getSql } from "@/db";
 import { exampleBoard } from "@/app/trial/example";
-import { applyAction, TrialInputError, type TrialAction, type TrialBoard } from "@/app/trial/model";
+import { applyAction, TaskChangedError, TrialInputError, type TrialAction, type TrialBoard } from "@/app/trial/model";
 
 type RecordRow = { board: TrialBoard; revision: number; pm_hash: string };
 type Snapshot = Pick<RecordRow, "board" | "revision">;
@@ -73,12 +73,14 @@ export async function changeTrial(id: string, action: TrialAction, revision: num
     }
     const board = applyAction(row.board, action);
     if (board === row.board) return snapshot(row);
+    if (action.type === "complete" && action.taskVersion === undefined && revision !== row.revision) throw new TaskChangedError();
     if (await db.update(id, row.revision, JSON.stringify(board))) return { board, revision: row.revision + 1 };
   }
   throw new TrialHttpError(409, "Someone updated this board. Check the latest list and try again.");
 }
 
 export function trialFailure(error: unknown) {
+  if (error instanceof TaskChangedError) return Response.json({ error: error.message }, { status: 409, headers: { "Cache-Control": "no-store" } });
   const status = error instanceof TrialHttpError ? error.status : error instanceof TrialInputError || error instanceof SyntaxError ? 400 : 503;
   const message = error instanceof TrialHttpError || error instanceof TrialInputError ? error.message : status === 400 ? "Check the request and try again." : "The trial board is temporarily unavailable. Please try again.";
   return Response.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });

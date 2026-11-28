@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import StormBrand from "../storm-brand";
+import ReadyByEditor from "./ready-by-editor";
 import { progress, type TrialAction, type TrialBoard, type TrialTask } from "./model";
 import { registerDraftForm, acceptJobEntry } from "@/lib/planner-drafts";
 import "./pm-panel.css";
@@ -13,9 +14,17 @@ type PmProps = {
   links: Record<"crew" | "landscape" | "portrait", string>;
   dashboardHref?: string;
   eventInfo?: ReactNode;
+  readyBy: string | null;
+  archived?: boolean;
   trackDrafts?: boolean;
 };
 type Save = (action: TrialAction) => Promise<TrialBoard | null>;
+
+function DescriptionField({ value = "", count = 1 }: { value?: string; count?: number }) {
+  return <label>Description <span className="tpm-hint">{count > 1 ? `Optional · for all ${count} jobs` : "Optional"}</span>
+    <textarea name="details" rows={2} maxLength={1200} defaultValue={value} />
+  </label>;
+}
 
 function EstimateFields({ task }: { task?: TrialTask }) {
   return (
@@ -38,9 +47,11 @@ function JobEditor({ task, days, busy, send, onClose, trackDrafts }: {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const title = String(values.get("title")).trim();
+    const details = String(values.get("details"));
     if (!title) return;
     if (await send({
       type: "edit", id: task.id, title, day: String(values.get("day")),
+      ...(details !== (task.details ?? "").replace(/\r\n?/g, "\n") && { details }),
       location: String(values.get("location")).trim(), hours: Number(values.get("hours")),
       people: Number(values.get("people")), waiting: values.has("waiting"),
     })) onClose();
@@ -50,6 +61,7 @@ function JobEditor({ task, days, busy, send, onClose, trackDrafts }: {
     <form ref={trackDrafts ? registerDraftForm : undefined} className="tpm-editor" onSubmit={save} aria-label={`Edit ${task.title}`}>
       <fieldset disabled={busy}>
         <label>Job name<input autoFocus name="title" maxLength={140} required defaultValue={task.title} /></label>
+        <DescriptionField value={task.details} />
         <div className="tpm-estimates">
           <label>Day<select aria-label="Day" name="day" defaultValue={task.day}>{days.map(day => <option key={day.id} value={day.id}>{day.label}</option>)}</select></label>
           <label>Location<input name="location" maxLength={80} defaultValue={task.location} /></label>
@@ -59,7 +71,6 @@ function JobEditor({ task, days, busy, send, onClose, trackDrafts }: {
         <div className="tpm-form-actions">
           <button className="tpm-primary" type="submit">Save changes</button>
           <button type="button" onClick={onClose}>Cancel</button>
-          {task.done && <button type="button" onClick={async () => { if (await send({ type: "reopen", id: task.id })) onClose(); }}>Reopen job</button>}
           <button className="tpm-remove" type="button" onClick={async () => {
             if (window.confirm(`Remove “${task.title}” from this event?`) && await send({ type: "remove", id: task.id })) onClose();
           }}>Remove job</button>
@@ -77,12 +88,14 @@ function AddJobs({ day, label, send, busy, trackDrafts }: { day: string; label: 
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
+    const details = form.elements.namedItem("details") as HTMLTextAreaElement;
     if (!lines.length) return;
     if (await send({
-      type: "add", day, titles: lines, location: String(values.get("location")).trim(),
+      type: "add", day, titles: lines, details: details.value, location: String(values.get("location")).trim(),
       hours: Number(values.get("hours")), people: Number(values.get("people")),
     })) {
       setReceipt(`${lines.length === 1 ? "1 job" : `${lines.length} jobs`} added to ${label}.`);
+      details.value = "";
       if (trackDrafts) acceptJobEntry(form);
       setTitles("");
       form.querySelector("textarea")?.focus();
@@ -96,6 +109,7 @@ function AddJobs({ day, label, send, busy, trackDrafts }: { day: string; label: 
           <label>Job names <span className="tpm-hint">One per line</span>
             <textarea name="titles" rows={3} required value={titles} onChange={e => { setTitles(e.target.value); setReceipt(""); }} placeholder={"Build stage\nLay carpet"} />
           </label>
+          <DescriptionField count={lines.length} />
           <label>Location <span className="tpm-hint">Optional</span><input name="location" maxLength={80} placeholder="e.g. Main room" /></label>
           <EstimateFields />
           <button className="tpm-primary tpm-wide" type="submit" disabled={!lines.length}>Add {lines.length > 1 ? `${lines.length} jobs` : "job"} to {label}</button>
@@ -141,7 +155,7 @@ function EventLinks({ links }: Pick<PmProps, "links">) {
   );
 }
 
-export default function PmPanel({ board, send, busy, links, eventInfo, dashboardHref, trackDrafts = false }: PmProps) {
+export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, archived, dashboardHref, trackDrafts = false }: PmProps) {
   const [selectedDayId, setSelectedDayId] = useState("");
   const [dayForm, setDayForm] = useState<"add" | "rename" | null>(null);
   const [editing, setEditing] = useState("");
@@ -216,6 +230,8 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
           <a href="#tpm-event-links" className="tpm-links-shortcut">Event links ↓</a>
         </div>
         {eventInfo}
+        {!archived && <ReadyByEditor readyBy={readyBy} busy={busy} trackDrafts={trackDrafts}
+          onSave={value => send({ type: "setReadyBy", readyBy: value })} />}
         <div className="tpm-daybar">
           <label>Plan day
             <select aria-label="Plan day" value={day.id} onChange={e => { setSelectedDayId(e.target.value); setDayForm(null); setEditing(""); setAnnouncement(""); setError(""); }} disabled={busy}>
@@ -258,6 +274,11 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
                       <small>{[task.location, `${task.hours}h × ${task.people} ${task.people === 1 ? "person" : "people"}`].filter(Boolean).join(" · ")}
                       {task.done && <span className="tpm-done"> · Done{task.completedBy ? ` by ${task.completedBy}` : ""}</span>}
                       {!task.done && task.waiting && <span className="tpm-held"> · On hold</span>}</small>
+                      {task.done && <button type="button" className="tpm-undo" disabled={busy}
+                        aria-label={`Undo completion for ${task.title}`}
+                        onClick={async () => {
+                          if (await save({ type: "reopen", id: task.id })) setAnnouncement(`Completion undone for ${task.title}.`);
+                        }}>Undo completion</button>}
                     </div>
                     <div className="tpm-row-actions">
                       <button type="button" aria-label={`Move ${task.title} up`} title="Move up" disabled={busy || i === 0} onClick={() => move(task.id, i - 1)}>↑</button>

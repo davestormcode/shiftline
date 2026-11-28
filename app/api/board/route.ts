@@ -128,11 +128,27 @@ export async function POST(request: Request) {
     }
     const eventId = text(payload.eventId, 64);
     const jobId = text(payload.jobId, 64);
-    const initials = text(payload.initials, 4).toUpperCase();
     if (!isUuid(eventId) || !isUuid(jobId)) {
       return Response.json({ error: "Choose a valid GIFF and task." }, { status: 400, headers: noStoreHeaders });
     }
-    await changeLiveShift(eventId, { type: "complete", id: jobId, initials }, 0);
+    // Older open pages supplied neither a task version nor a board revision.
+    // They may finish untouched work, but cannot replay a completion after a PM reopens it.
+    let revision = payload.revision;
+    if (revision === undefined) {
+      await ensureSchema();
+      const [job] = await getSql()`
+        SELECT e.shift_revision, j.done OR j.status = 'done' AS done,
+          EXISTS (SELECT 1 FROM activity a WHERE a.event_id=e.id AND a.job_id=j.id
+            AND a.action IN ('task_completed', 'completion_undone')) AS previously_completed
+        FROM events e JOIN jobs j ON j.event_id=e.id WHERE e.id=${eventId} AND j.id=${jobId}
+      `;
+      if (!job) return Response.json({ error: eventLinkError }, { status: 404, headers: noStoreHeaders });
+      if (payload.taskVersion === undefined && !job.done && job.previously_completed) {
+        return Response.json({ error: "Refresh the crew page to confirm this reopened job." }, { status: 409, headers: noStoreHeaders });
+      }
+      revision = job.shift_revision;
+    }
+    await changeLiveShift(eventId, { type: "complete", id: jobId, completedBy: payload.completedBy ?? payload.initials, taskVersion: payload.taskVersion }, revision);
     return Response.json({ event: await readEvent(eventId), announcement: "Task marked done." }, { headers: noStoreHeaders });
   } catch (error) { return liveShiftFailure(error); }
 }

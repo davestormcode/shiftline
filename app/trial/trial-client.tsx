@@ -63,9 +63,11 @@ export default function BoardClient({ id, view, initial = null, liveCrewUrl }: P
     portrait:trialLink(session!.origin,id,"portrait",session!.access),
   };
   if (!liveCrewUrl && view === "pm" && !session?.key) return <main className="trial-status">Open the private PM link for this event. <a href={links.crew}>Go to crew board</a></main>;
-  const info = liveCrewUrl ? <EventInfo archived={data.archived} pmName={data.pmName} departureAt={data.departureAt}/> : undefined;
+  const readyBy = (liveCrewUrl ? data.departureAt : data.board.readyBy) ?? null;
+  const info = <EventInfo archived={data.archived} pmName={data.pmName} departureAt={readyBy}/>;
   return <>{(connection || saveError) && <div className="trial-alert" role="alert">{saveError || `Last saved board shown. ${connection}`}{saveError && <button onClick={() => setSaveError("")} aria-label="Dismiss message">×</button>}</div>}
-    {view === "pm" ? <PmPanel board={data.board} busy={busy || !!data.archived} send={send} links={links} eventInfo={info} dashboardHref={liveCrewUrl ? `/pm#event-${id}` : undefined}/> :
+    {view === "pm" ? <PmPanel board={data.board} busy={busy || !!data.archived} send={send} links={links} eventInfo={info}
+      readyBy={readyBy} archived={data.archived} dashboardHref={liveCrewUrl ? `/pm#event-${id}` : undefined}/> :
       view === "crew" ? <CrewPanel board={data.board} busy={busy} send={send} readOnly={data.archived} eventInfo={info} pmHref={liveCrewUrl ? `${liveCrewUrl}/pm` : undefined}/> :
       <DisplayPanel board={data.board} orientation={view} crewUrl={links.crew} eventInfo={info}/>}
   </>;

@@ -171,10 +171,10 @@ export default function DigitalDisplay({ eventId, crewUrl }: DigitalDisplayProps
           <DisplayBrand />
           <div className="digital-display-header-meta">
             {countdown && (
-              <section className={`display-countdown is-${countdown.state}`} aria-label={`${countdown.label}${countdown.value ? ` ${countdown.value}` : ""}. Leave at ${londonLeaveTime(displayEvent.departureAt!)}`}>
+              <section className={`display-countdown is-${countdown.state}`} aria-label={`${countdown.label}${countdown.value ? ` ${countdown.value}` : ""}. Ready by ${londonLeaveTime(displayEvent.departureAt!)}`}>
                 <span>{countdown.label}</span>
                 {countdown.value && <strong>{countdown.value}</strong>}
-                <small>Leave at {londonLeaveTime(displayEvent.departureAt!)}</small>
+                <small>Ready by {londonLeaveTime(displayEvent.departureAt!)}</small>
               </section>
             )}
             <div className="display-clock" role="group" aria-label="Current time">

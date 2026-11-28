@@ -130,6 +130,7 @@ export default function EmbeddedPlanner({ eventId, jobKey, pmOrigin, expiresAt, 
     </div>}
     <div key="editor" ref={editor} onInput={checkDraft} onChange={checkDraft}>
       <PmPanel key={editorVersion} board={data.board} busy={busy || data.archived || !!hold || session !== "connected"}
+        readyBy={data.departureAt} archived={data.archived}
         send={send} trackDrafts links={{crew:crewUrl, landscape:crewUrl + "/presentation", portrait:crewUrl + "/display"}}
         eventInfo={<EventInfo archived={data.archived} pmName={data.pmName} departureAt={data.departureAt}/>} />
     </div>

@@ -7,13 +7,14 @@ export type DepartureCountdown = {
 export function departureCountdown(departureAt: string, now = new Date()): DepartureCountdown {
   const difference = new Date(departureAt).getTime() - now.getTime();
   const absoluteMinutes = Math.floor(Math.abs(difference) / 60_000);
-  const hours = Math.floor(absoluteMinutes / 60);
+  const days = Math.floor(absoluteMinutes / 1440);
+  const hours = Math.floor(absoluteMinutes / 60) % 24;
   const minutes = absoluteMinutes % 60;
-  const value = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  const value = [days && `${days}d`, hours && `${hours}h`, minutes && `${minutes}m`].filter(Boolean).join(" ") || "under a minute";
 
-  if (difference <= -60_000) return { state: "overdue", label: "SITE DEPARTURE OVERDUE", value };
-  if (difference <= 0) return { state: "zero", label: "TIME TO LEAVE SITE", value: "" };
-  if (difference < 15 * 60_000) return { state: "urgent", label: "WE LEAVE SITE IN", value };
-  if (difference < 60 * 60_000) return { state: "warning", label: "WE LEAVE SITE IN", value };
-  return { state: "normal", label: "WE LEAVE SITE IN", value };
+  if (difference <= -60_000) return { state: "overdue", label: "Past ready time by", value };
+  if (difference <= 0) return { state: "zero", label: "Ready time reached", value: "" };
+  if (difference < 15 * 60_000) return { state: "urgent", label: "Ready in", value };
+  if (difference < 60 * 60_000) return { state: "warning", label: "Ready in", value };
+  return { state: "normal", label: "Ready in", value };
 }

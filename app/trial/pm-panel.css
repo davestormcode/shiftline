@@ -21,6 +21,10 @@
 .trial-pm .tpm-header-label { color: #e4e7e8; }
 .trial-pm a.tpm-header-label { padding-block: 12px; text-decoration: underline; text-underline-offset: 3px; }
 .trial-pm .event-board-info { margin-top: 8px; color: var(--tpm-muted); font-size: 14px; }
+.trial-pm .tpm-ready-trigger, .trial-pm .tpm-ready-editor { margin-top: 8px; }
+.trial-pm .tpm-ready-editor { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.trial-pm .tpm-ready-editor label { max-width: 100%; }
+.trial-pm .tpm-ready-editor .tpm-error { width: 100%; }
 .trial-pm .tpm-main { padding: clamp(24px, 3vw, 40px) 0 50px; }
 .trial-pm .tpm-title p { color: #922026; margin-bottom: 6px; }
 .trial-pm .tpm-title { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 18px; }
@@ -84,6 +88,7 @@
 .trial-pm .tpm-row-actions button { min-width: 33px; padding: 4px 7px; min-height: 34px; font-size: 16px; }
 .trial-pm .tpm-row-actions .tpm-edit { font-size: 12px; margin-left: 3px; }
 .trial-pm .tpm-done, .trial-pm .tpm-receipt { color: #17653b; }
+.trial-pm .tpm-undo { margin-top: 4px; padding-inline: 8px; font-size: 12px; }
 .trial-pm .tpm-held { color: #88570b; }
 .trial-pm .tpm-editor { border-top: 1px solid var(--tpm-line); padding: 16px 20px; background: #f5f6f6; }
 .trial-pm fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }

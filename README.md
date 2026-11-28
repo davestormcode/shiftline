@@ -1,10 +1,10 @@
 # STORM GIFF
 
-STORM GIFF is a shared on-site job list. The PM prepares the work by shift, sets the running order and estimates the number of people and hours per job. Crew can tick off any available job on the live shift. The progress bar measures completed planned crew-hours and the job count shows how many tasks are left.
+STORM GIFF is a shared on-site job list. The PM prepares the work by shift, sets the running order and estimates the number of people and hours per job. The PM can add a description when creating or editing a job. On the crew page, **More info** reveals that description. Crew tap **Done**, enter their name and confirm. The PM can use **Undo completion** on the job to put it back on the list. The progress bar measures completed planned crew-hours and the job count shows how many tasks are left.
 
 Each GIFF lives at `/events/<event-id>`. The root page never lists GIFFs and the API only returns the GIFF identified by that unguessable link. Anyone with the full link can access that board, so treat the URL as the sharing credential.
 
-PMs sign in at `/pm` to create and manage GIFFs. Each event has its own planning page at `/events/<event-id>/pm` with drag ordering, shifts, estimates and links for crew and screens. The event directory also holds departure times, activity and archive controls. Successful sign-in is stored in a secure HTTP-only cookie for 12 hours. Failed logins are rate-limited persistently in PostgreSQL.
+PMs sign in at `/pm` to create and manage GIFFs. Each event has its own planning page at `/events/<event-id>/pm` with drag ordering, shifts, estimates and links for crew and screens. The PM can set or clear an event-wide **Ready by** date and time in London time. The crew page and both screens show the target and its countdown. The event directory also holds activity and archive controls. Successful sign-in is stored in a secure HTTP-only cookie for 12 hours. Failed logins are rate-limited persistently in PostgreSQL.
 
 Crew can open `/events/<event-id>` from the crew pack or the QR on either screen. The presentation screen uses `/events/<event-id>/presentation` (16:9) and the portrait display uses `/events/<event-id>/display` (9:16). Both follow the event’s live day and automatically page through its remaining jobs in PM order. In PM control, choose a day under **Plan day** to edit it. Press **Make [day name] live** when the crew and both screens should switch. Held jobs and other shifts are read-only for crew. Archived events remain available as read-only records.
 
@@ -12,7 +12,7 @@ Vercel Preview deployments use an isolated `shiftline_preview` PostgreSQL databa
 
 ## Opening a GIFF from STORM PM
 
-The optional connection lets an authorised PM open the selected job's GIFF inside the PM tab. An initial signed launch creates a GIFF or finds its existing link. Reopening uses permanent PM and On Rent job identities. Job names, departure times and planning data already saved in GIFF stay with the same event. To connect a manually created GIFF before its first PM launch, sign in to that event's standalone GIFF PM page and use the STORM PM link control with its exact saved job key.
+The optional connection lets an authorised PM open the selected job's GIFF inside the PM tab. An initial signed launch creates a GIFF or finds its existing link. Reopening uses permanent PM and On Rent job identities. Job names, ready-by times and planning data already saved in GIFF stay with the same event. To connect a manually created GIFF before its first PM launch, sign in to that event's standalone GIFF PM page and use the STORM PM link control with its exact saved job key.
 
 GIFF accepts the PM handover's v1 signed assertions at `POST /integrations/storm-pm/launch`. It records each assertion once, resolves all supplied aliases in a transaction, and reads back the event. The embedded planner receives an HttpOnly event-specific session lasting 30 minutes. Renewals require PM to reauthorise the same event and actor and are bounded to eight hours from the initial launch. An expired save requires a fresh user action. GIFF only uses the signed job snapshot. Initial display names use up to 80 characters and the creation activity stores the full source snapshot.
 

@@ -453,11 +453,11 @@ export default function ShiftBoard({ eventId }: ShiftBoardProps) {
 
             <section className={`crew-status-strip is-${refreshPaused ? "paused" : countdown?.state ?? freshness.state}`} aria-label="GIFF timing and refresh status">
               <div className="crew-status-item">
-                <span>London leave time</span>
+                <span>Ready by (London time)</span>
                 <strong>{boardEvent.departureAt ? londonLeaveTime(boardEvent.departureAt) : "Not set"}</strong>
               </div>
               <div className="crew-status-item crew-status-countdown">
-                <span>{countdown?.label ?? "Departure timing"}</span>
+                <span>{countdown?.label ?? "Ready time"}</span>
                 <strong>{countdown?.value || (countdown?.state === "zero" ? "Leave now" : "No countdown")}</strong>
               </div>
               <div className="crew-status-item crew-status-freshness">

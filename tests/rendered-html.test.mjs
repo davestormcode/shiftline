@@ -66,7 +66,7 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(pmDashboard, /Delete permanently/);
   assert.match(pmDashboard, /Edit task/);
   assert.match(pmDashboard, /Edit GIFF/);
-  assert.match(pmDashboard, /Leave site at/);
+  assert.match(pmDashboard, /Ready by/);
   assert.match(pmDashboard, /Recent activity/);
   assert.match(pmDashboard, /Drag tasks into the running order/);
   assert.match(pmDashboard, /pm-new-giff-button/);

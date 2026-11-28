@@ -8,16 +8,16 @@ import { refreshFreshness } from "../lib/refresh-freshness.ts";
 const at = (minutes) => new Date(Date.UTC(2026, 7, 13, 12, minutes));
 const leavesAt = "2026-08-13T13:00:00.000Z";
 
-test("departure countdown covers normal, warning, urgent, zero, overdue and missing states", () => {
-  assert.deepEqual(departureCountdown(leavesAt, at(0)), { state: "normal", label: "WE LEAVE SITE IN", value: "01:00" });
+test("ready countdown covers normal, warning, urgent, zero, overdue and missing states", () => {
+  assert.deepEqual(departureCountdown(leavesAt, at(0)), { state: "normal", label: "Ready in", value: "1h" });
   assert.equal(departureCountdown(leavesAt, at(1)).state, "warning");
   assert.equal(departureCountdown(leavesAt, at(46)).state, "urgent");
-  assert.deepEqual(departureCountdown(leavesAt, at(60)), { state: "zero", label: "TIME TO LEAVE SITE", value: "" });
-  assert.deepEqual(departureCountdown(leavesAt, new Date("2026-08-13T13:12:00.000Z")), { state: "overdue", label: "SITE DEPARTURE OVERDUE", value: "00:12" });
+  assert.deepEqual(departureCountdown(leavesAt, at(60)), { state: "zero", label: "Ready time reached", value: "" });
+  assert.deepEqual(departureCountdown(leavesAt, new Date("2026-08-13T13:12:00.000Z")), { state: "overdue", label: "Past ready time by", value: "12m" });
   assert.equal(null, null, "A missing departure timestamp is represented by null and omitted by the display component.");
 });
 
-test("Europe/London departure inputs follow GMT, BST and clock-change validation", () => {
+test("Europe/London ready-by inputs follow GMT, BST and clock-change validation", () => {
   assert.equal(londonInputToIso("2026-01-15T12:00"), "2026-01-15T12:00:00.000Z");
   assert.equal(londonInputToIso("2026-07-15T12:00"), "2026-07-15T11:00:00.000Z");
   assert.equal(isoToLondonInput("2026-07-15T11:00:00.000Z"), "2026-07-15T12:00");

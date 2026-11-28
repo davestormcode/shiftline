@@ -3,6 +3,7 @@ import { recordActivity } from "../../../../lib/activity";
 import { londonInputToIso } from "../../../../lib/london-time";
 import { hasPmSession } from "../../../../lib/pm-auth";
 import { LiveShiftError, liveShiftFailure } from "../../../../lib/live-shift";
+import { taskDescription, TrialInputError } from "../../../trial/model";
 
 export const runtime = "nodejs";
 
@@ -146,13 +147,13 @@ export async function POST(request: Request) {
     if (!name || !pmName) return Response.json({ error: "Add both a GIFF name and a PM name." }, { status: 400, headers: noStoreHeaders });
     let departureAt: string | null;
     try { departureAt = londonInputToIso(payload?.departureAt ?? null); }
-    catch (reason) { return Response.json({ error: reason instanceof Error ? reason.message : "Choose a valid departure time." }, { status: 400, headers: noStoreHeaders }); }
+    catch (reason) { return Response.json({ error: reason instanceof Error ? reason.message : "Choose a valid ready-by time." }, { status: 400, headers: noStoreHeaders }); }
     await ensureSchema();
     const sql = getSql();
     const id = crypto.randomUUID();
     await sql`INSERT INTO events (id, name, pm_name, departure_at, updated_at) VALUES (${id}, ${name}, ${pmName}, ${departureAt}, CURRENT_TIMESTAMP)`;
     await recordActivity(sql, { eventId: id, action: "giff_created", actor: "PM", description: `GIFF created: ${name}` });
-    if (departureAt) await recordActivity(sql, { eventId: id, action: "departure_added", actor: "PM", description: "Site departure time added", metadata: { departureAt } });
+    if (departureAt) await recordActivity(sql, { eventId: id, action: "departure_added", actor: "PM", description: "Ready-by time set", metadata: { departureAt } });
     const createdEvent = (await readManagedEvents()).find((event) => event.id === id);
     return Response.json({ createdEvent, announcement: `${name} created` }, { status: 201, headers: noStoreHeaders });
   } catch (error) {
@@ -216,7 +217,7 @@ export async function PATCH(request: Request) {
       if (!name || !pmName) return Response.json({ error: "Add both a GIFF name and a PM name." }, { status: 400, headers: noStoreHeaders });
       let departureAt: string | null;
       try { departureAt = londonInputToIso(payload?.departureAt ?? null); }
-      catch (reason) { return Response.json({ error: reason instanceof Error ? reason.message : "Choose a valid departure time." }, { status: 400, headers: noStoreHeaders }); }
+      catch (reason) { return Response.json({ error: reason instanceof Error ? reason.message : "Choose a valid ready-by time." }, { status: 400, headers: noStoreHeaders }); }
       const saved = await sql`UPDATE events SET name = ${name}, pm_name = ${pmName}, departure_at = ${departureAt},
         shift_revision = shift_revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ${eventId} AND archived_at IS NULL RETURNING id`;
       if (!saved.length) throw new LiveShiftError(409, "This GIFF is archived and read-only.");
@@ -225,7 +226,7 @@ export async function PATCH(request: Request) {
       const oldDeparture = currentEvent.departure_at?.toISOString() ?? null;
       if (departureAt !== oldDeparture) {
         const departureAction = !departureAt ? "departure_cleared" : oldDeparture ? "departure_changed" : "departure_added";
-        const departureDescription = !departureAt ? "Site departure time cleared" : oldDeparture ? "Site departure time changed" : "Site departure time added";
+        const departureDescription = !departureAt ? "Ready-by time cleared" : oldDeparture ? "Ready-by time changed" : "Ready-by time set";
         await recordActivity(sql, { eventId, action: departureAction, actor: "PM", description: departureDescription, metadata: { departureAt } });
       }
       return Response.json({ events: await readManagedEvents(), announcement: `${name} settings saved` }, { headers: noStoreHeaders });
@@ -234,17 +235,17 @@ export async function PATCH(request: Request) {
     if (action === "updateJob") {
       const jobId = text(payload?.jobId, 64);
       const title = text(payload?.title, 140);
-      const details = text(payload?.details, 1200);
       const assignee = text(payload?.assignee, 80);
       const updatedPriority = priority(payload?.priority);
       const updatedStatus = jobStatus(payload?.status);
       const blockedReason = updatedStatus === "blocked" ? text(payload?.blockedReason, 240) : "";
       if (!isUuid(jobId) || !title) return Response.json({ error: "Add a valid task title and state." }, { status: 400, headers: noStoreHeaders });
-      const jobRows = await sql`SELECT id, title, status, blocked_reason FROM jobs WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL LIMIT 1` as { id: string; title: string; status: JobStatus; blocked_reason: string }[];
+      const jobRows = await sql`SELECT id, title, details, status, blocked_reason FROM jobs WHERE id = ${jobId} AND event_id = ${eventId} AND archived_at IS NULL LIMIT 1` as Pick<JobRow, "id" | "title" | "details" | "status" | "blocked_reason">[];
       const currentJob = jobRows[0];
       if (!currentJob) return Response.json({ error: "That task was not found." }, { status: 404, headers: noStoreHeaders });
+      const details = taskDescription(payload?.details, currentJob.details);
       if (updatedStatus === "done" && currentJob.status !== "done") {
-        return Response.json({ error: "Complete the task from the crew board so completion initials are recorded." }, { status: 400, headers: noStoreHeaders });
+        return Response.json({ error: "Complete the task from the crew board so the crew member’s name is recorded." }, { status: 400, headers: noStoreHeaders });
       }
       if (currentJob.status === "done") {
         await updateJobs(sql`
@@ -292,7 +293,7 @@ export async function PATCH(request: Request) {
 
     return Response.json({ error: "Unknown PM action." }, { status: 400, headers: noStoreHeaders });
   } catch (error) {
-    if (error instanceof LiveShiftError) return liveShiftFailure(error);
+    if (error instanceof LiveShiftError || error instanceof TrialInputError) return liveShiftFailure(error);
     console.error("Failed to update PM GIFF", error);
     return Response.json({ error: "We couldn’t save that change. Please try again." }, { status: 500, headers: noStoreHeaders });
   }

@@ -73,6 +73,19 @@ test("PM opens resolve to one GIFF across retries, concurrent aliases and manual
     assert.equal(exported.id,one.id);
     assert.equal((await open(sign("onrent:"+onrent,onrent))).id,one.id);
     assert.deepEqual((await (await call(boardPath,{cookie:exported.cookie})).json()).board,reference.board);
+    const readyAction = { revision:reference.revision, action:{type:"setReadyBy",readyBy:"2027-07-06T08:00"} };
+    const scopedWrite = (json,cookie=exported.cookie) => call(boardPath,{method:"PATCH",cookie,json});
+    const publicPath = "/api/shifts/"+one.id;
+    assert.equal((await call(publicPath,{method:"PATCH",json:readyAction})).status,401);
+    assert.equal((await scopedWrite(readyAction,"")).status,401);
+    assert.equal((await scopedWrite(readyAction)).status,200);
+    const readyBoard = await (await call(publicPath)).json();
+    assert.equal(readyBoard.departureAt,"2027-07-06T07:00:00.000Z");
+    assert.equal(readyBoard.revision,reference.revision+1);
+    assert.equal((await scopedWrite(readyAction)).status,409);
+    const cleared = await call(publicPath,{method:"PATCH",cookie:pm,json:{revision:readyBoard.revision,action:{type:"setReadyBy",readyBy:""}}});
+    assert.equal(cleared.status,200);
+    assert.equal((await cleared.json()).departureAt,null);
     const renew = async (token,cookie=one.cookie,id=one.id) => call("/integrations/storm-pm/renew",{cookie,method:"POST",json:{token,eventId:id}});
     assert.equal((await renew(sign(a,onrent,"renew"))).status,200);
     assert.equal((await renew(sign(pmKey(),null,"renew"))).status,401);
@@ -100,6 +113,7 @@ test("PM opens resolve to one GIFF across retries, concurrent aliases and manual
     const receipts = (await (await call("/api/pm/events?activityEventId="+one.id,{cookie:pm})).json()).activity;
     assert.equal(receipts.filter(e=>e.action==="pm_event_created").length,1);
     assert.ok(receipts.some(e=>e.action==="pm_job_linked" && e.actor===actor.email));
+    assert.ok(receipts.some(e=>e.action==="ready_by_updated" && e.actor===actor.email));
   } finally {
     for (const event of (await eventList()).filter(e=>e.name.startsWith(tag))) {
       assert.ok(ids.has(event.id) || event.name === tag,"Only the test's generated records may be archived");
