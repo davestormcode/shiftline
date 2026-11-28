@@ -16,7 +16,8 @@ export default function BoardClient({ id, view, initial = null, liveCrewUrl }: P
   const [busy, setBusy] = useState(false);
   const session = data && !liveCrewUrl ? { origin: window.location.origin, ...accessDetails() } : null;
   const endpoint = `/api/${liveCrewUrl ? "shifts" : "trial"}/${encodeURIComponent(id)}`;
-  const accept = useCallback((next: Snapshot) => setData(old => !old || old.revision < next.revision ? next : old), []);
+  const accept = useCallback((next: Snapshot) => setData(old => !old || old.revision < next.revision
+    || (old.revision === next.revision && JSON.stringify(old.board.departments) !== JSON.stringify(next.board.departments)) ? next : old), []);
   const reload = useCallback(async (signal?: AbortSignal) => {
     const res = await fetch(endpoint, {cache:"no-store", signal});
     const next = await res.json();

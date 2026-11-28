@@ -14,6 +14,11 @@ export const events = pgTable("events", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const departments = pgTable("departments", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull(),
+});
+
 export const jobs = pgTable(
   "jobs",
   {
@@ -23,6 +28,7 @@ export const jobs = pgTable(
       .references(() => events.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     details: text("details").notNull().default(""),
+    departmentKey: text("department_key").notNull().default("anyone"),
     shiftDay: text("shift_day").notNull().default("day-1"),
     location: text("location").notNull().default(""),
     people: integer("people").notNull().default(1),

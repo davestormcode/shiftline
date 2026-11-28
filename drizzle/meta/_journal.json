@@ -50,6 +50,13 @@
       "when": 1795867200000,
       "tag": "0006_storm_pm_connection",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795881600000,
+      "tag": "0007_shared_departments",
+      "breakpoints": true
     }
   ]
 }

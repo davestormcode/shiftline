@@ -5,6 +5,7 @@ import StormBrand from "../storm-brand";
 import ReadyByEditor from "./ready-by-editor";
 import { progress, type TrialAction, type TrialBoard, type TrialTask } from "./model";
 import { registerDraftForm, acceptJobEntry } from "@/lib/planner-drafts";
+import { ANYONE, departmentKey, departmentOptions } from "@/lib/departments";
 import "./pm-panel.css";
 
 type PmProps = {
@@ -19,6 +20,41 @@ type PmProps = {
   trackDrafts?: boolean;
 };
 type Save = (action: TrialAction) => Promise<TrialBoard | null>;
+
+function DepartmentField({ value = ANYONE, departments }: { value?: string; departments: string[] }) {
+  const id = useId();
+  const [name, setName] = useState(value);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const matches = departments.filter(item => departmentKey(item).includes(departmentKey(name)));
+  const selected = Math.min(active, Math.max(0, matches.length - 1));
+  function choose(item: string) { setName(item); setOpen(false); setActive(0); }
+  return <div className="tpm-department-field">
+    <label htmlFor={id}>Department</label>
+    <input id={id} name="department" role="combobox" aria-autocomplete="list" aria-expanded={open}
+      aria-controls={open ? `${id}-options` : undefined} aria-activedescendant={open && matches.length ? `${id}-option-${selected}` : undefined}
+      maxLength={50} value={name} autoComplete="off" placeholder={ANYONE} aria-describedby={`${id}-hint`}
+      onChange={event => { setName(event.target.value); setOpen(true); setActive(0); }}
+      onFocus={event => { event.currentTarget.select(); setOpen(true); }} onBlur={() => setOpen(false)}
+      onKeyDown={event => {
+        if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); }
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault(); setOpen(true);
+          setActive(index => !open ? 0 : Math.max(0, Math.min(matches.length - 1, index + (event.key === "ArrowDown" ? 1 : -1))));
+        }
+        if (event.key === "Enter" && open) {
+          event.preventDefault();
+          if (matches[selected]) choose(matches[selected]); else setOpen(false);
+        }
+      }} />
+    {open && <div id={`${id}-options`} className="tpm-department-options" role="listbox" aria-label="Saved departments">
+      {matches.map((item, index) => <button key={item} id={`${id}-option-${index}`} type="button" role="option"
+        aria-selected={selected === index} tabIndex={-1} onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}>{item}</button>)}
+      {!matches.length && <p>“{name.trim()}” will be added when you save the job.</p>}
+    </div>}
+    <p id={`${id}-hint`}>Choose a department or type a new one. Saved departments are available on every GIFF. Anyone is always available.</p>
+  </div>;
+}
 
 function DescriptionField({ value = "", count = 1 }: { value?: string; count?: number }) {
   return <label>Description <span className="tpm-hint">{count > 1 ? `Optional · for all ${count} jobs` : "Optional"}</span>
@@ -35,9 +71,10 @@ function EstimateFields({ task }: { task?: TrialTask }) {
   );
 }
 
-function JobEditor({ task, days, busy, send, onClose, trackDrafts }: {
+function JobEditor({ task, days, departments, busy, send, onClose, trackDrafts }: {
   task: TrialTask;
   days: TrialBoard["days"];
+  departments: string[];
   busy: boolean;
   send: Save;
   onClose: () => void;
@@ -51,6 +88,7 @@ function JobEditor({ task, days, busy, send, onClose, trackDrafts }: {
     if (!title) return;
     if (await send({
       type: "edit", id: task.id, title, day: String(values.get("day")),
+      department: String(values.get("department")),
       ...(details !== (task.details ?? "").replace(/\r\n?/g, "\n") && { details }),
       location: String(values.get("location")).trim(), hours: Number(values.get("hours")),
       people: Number(values.get("people")), waiting: values.has("waiting"),
@@ -62,6 +100,7 @@ function JobEditor({ task, days, busy, send, onClose, trackDrafts }: {
       <fieldset disabled={busy}>
         <label>Job name<input autoFocus name="title" maxLength={140} required defaultValue={task.title} /></label>
         <DescriptionField value={task.details} />
+        <DepartmentField value={task.department} departments={departments} />
         <div className="tpm-estimates">
           <label>Day<select aria-label="Day" name="day" defaultValue={task.day}>{days.map(day => <option key={day.id} value={day.id}>{day.label}</option>)}</select></label>
           <label>Location<input name="location" maxLength={80} defaultValue={task.location} /></label>
@@ -80,7 +119,7 @@ function JobEditor({ task, days, busy, send, onClose, trackDrafts }: {
   );
 }
 
-function AddJobs({ day, label, send, busy, trackDrafts }: { day: string; label: string; send: Save; busy: boolean; trackDrafts: boolean }) {
+function AddJobs({ day, label, departments, send, busy, trackDrafts }: { day: string; label: string; departments: string[]; send: Save; busy: boolean; trackDrafts: boolean }) {
   const [receipt, setReceipt] = useState("");
   const [titles, setTitles] = useState("");
   const lines = titles.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
@@ -92,6 +131,7 @@ function AddJobs({ day, label, send, busy, trackDrafts }: { day: string; label: 
     if (!lines.length) return;
     if (await send({
       type: "add", day, titles: lines, details: details.value, location: String(values.get("location")).trim(),
+      department: String(values.get("department")),
       hours: Number(values.get("hours")), people: Number(values.get("people")),
     })) {
       setReceipt(`${lines.length === 1 ? "1 job" : `${lines.length} jobs`} added to ${label}.`);
@@ -110,6 +150,7 @@ function AddJobs({ day, label, send, busy, trackDrafts }: { day: string; label: 
             <textarea name="titles" rows={3} required value={titles} onChange={e => { setTitles(e.target.value); setReceipt(""); }} placeholder={"Build stage\nLay carpet"} />
           </label>
           <DescriptionField count={lines.length} />
+          <DepartmentField departments={departments} />
           <label>Location <span className="tpm-hint">Optional</span><input name="location" maxLength={80} placeholder="e.g. Main room" /></label>
           <EstimateFields />
           <button className="tpm-primary tpm-wide" type="submit" disabled={!lines.length}>Add {lines.length > 1 ? `${lines.length} jobs` : "job"} to {label}</button>
@@ -179,6 +220,7 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
   const day = board.days.find(item => item.id === selectedDayId) ?? liveDay ?? board.days[0];
   if (!day) return null;
   const tasks = board.tasks.filter(task => task.day === day.id);
+  const departments = departmentOptions([...(board.departments ?? []), ...board.tasks.map(task => task.department)]);
   const isLive = day.id === board.activeDay;
   const summary = progress(board, day.id);
   async function move(id: string, target: number) {
@@ -271,6 +313,7 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
                       onDragEnd={() => { setDragging(""); setDropTarget(""); }}>⠿</span>
                     <span className="tpm-number">{i + 1}</span>
                     <div className="tpm-job-body"><strong>{task.title}</strong>
+                      <span className="tpm-department-tag">{task.department || ANYONE}</span>
                       <small>{[task.location, `${task.hours}h × ${task.people} ${task.people === 1 ? "person" : "people"}`].filter(Boolean).join(" · ")}
                       {task.done && <span className="tpm-done"> · Done{task.completedBy ? ` by ${task.completedBy}` : ""}</span>}
                       {!task.done && task.waiting && <span className="tpm-held"> · On hold</span>}</small>
@@ -286,14 +329,14 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
                       <button type="button" className="tpm-edit" disabled={busy} aria-label={`Edit ${task.title}`} aria-expanded={editing === task.id} onClick={() => setEditing(editing === task.id ? "" : task.id)}>Edit</button>
                     </div>
                   </div>
-                  {editing === task.id && <JobEditor task={task} days={board.days} busy={busy} send={save} trackDrafts={trackDrafts} onClose={() => setEditing("")} />}
+                  {editing === task.id && <JobEditor task={task} days={board.days} departments={departments} busy={busy} send={save} trackDrafts={trackDrafts} onClose={() => setEditing("")} />}
                 </li>
               ))}
             </ol>
             <span className="tpm-sr" role="status">{announcement}</span>
           </section>
           <aside className="tpm-aside">
-            <AddJobs key={day.id} day={day.id} label={day.label} send={save} busy={busy} trackDrafts={trackDrafts} />
+            <AddJobs key={day.id} day={day.id} label={day.label} departments={departments} send={save} busy={busy} trackDrafts={trackDrafts} />
             <EventLinks links={links} />
           </aside>
         </div>

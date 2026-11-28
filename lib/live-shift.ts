@@ -1,6 +1,7 @@
 import "server-only";
 import { ensureSchema, getSql } from "../db";
 import { applyAction, TaskChangedError, TrialInputError, type TrialAction, type TrialBoard } from "../app/trial/model";
+import { ANYONE, departmentKey } from "./departments";
 
 export type LiveShiftSnapshot = {
   board: TrialBoard;
@@ -28,21 +29,22 @@ export async function readLiveShift(eventId: string): Promise<LiveShiftSnapshot>
   // One SQL statement keeps revision, day selection and the task list in the same snapshot.
   const [event] = await sql`
     SELECT e.name, e.pm_name, e.departure_at, e.archived_at, e.shift_days, e.active_shift, e.shift_revision,
+      (SELECT jsonb_agg(name ORDER BY key <> 'anyone', name) FROM departments) AS departments,
       COALESCE((
         SELECT jsonb_agg(jsonb_build_object(
           'id', j.id, 'day', j.shift_day, 'title', j.title, 'location', j.location,
           'hours', j.hours, 'people', j.people, 'waiting', j.status = 'blocked',
           'done', j.done OR j.status = 'done', 'completedBy', COALESCE(j.completed_by, ''), 'version', j.updated_at::text,
-          'details', j.details, 'priority', j.priority, 'assignee', j.assignee, 'blockedReason', j.blocked_reason
+          'details', j.details, 'department', COALESCE(d.name, 'Anyone'), 'priority', j.priority, 'assignee', j.assignee, 'blockedReason', j.blocked_reason
         ) ORDER BY j.sort_order, j.created_at, j.id)
-        FROM jobs j WHERE j.event_id = e.id AND j.archived_at IS NULL
+        FROM jobs j LEFT JOIN departments d ON d.key = j.department_key WHERE j.event_id = e.id AND j.archived_at IS NULL
       ), '[]'::jsonb) AS tasks
     FROM events e WHERE e.id = ${eventId}
   `;
   if (!event) throw new LiveShiftError(404, missing);
   const departureAt: string | null = event.departure_at?.toISOString() ?? null;
   return {
-    board: { name: event.name, activeDay: event.active_shift, days: event.shift_days, tasks: event.tasks, readyBy: departureAt },
+    board: { name: event.name, activeDay: event.active_shift, days: event.shift_days, tasks: event.tasks, departments: event.departments, readyBy: departureAt },
     revision: event.shift_revision,
     pmName: event.pm_name,
     departureAt,
@@ -79,8 +81,8 @@ function jobChange(action: TrialAction, before: TrialBoard, after: TrialBoard) {
   if (action.type === "add") {
     const added = after.tasks.slice(before.tasks.length);
     return {
-      query: sql`INSERT INTO jobs (id, event_id, title, details, shift_day, location, people, hours, sort_order)
-        SELECT (item->>'id')::uuid, writing.id, item->>'title', item->>'details', item->>'day', item->>'location',
+      query: sql`INSERT INTO jobs (id, event_id, title, details, department_key, shift_day, location, people, hours, sort_order)
+        SELECT (item->>'id')::uuid, writing.id, item->>'title', item->>'details', ${departmentKey(added[0].department ?? ANYONE)}, item->>'day', item->>'location',
           (item->>'people')::integer, (item->>'hours')::double precision,
           (COALESCE((SELECT MAX(sort_order) FROM jobs WHERE event_id = writing.id), -1) + ordinality)::integer
         FROM writing CROSS JOIN jsonb_array_elements(${JSON.stringify(added)}::jsonb) WITH ORDINALITY AS rows(item, ordinality)
@@ -104,7 +106,7 @@ function jobChange(action: TrialAction, before: TrialBoard, after: TrialBoard) {
   if (action.type === "edit") {
     const updated = after.tasks.find(t => t.id === action.id)!;
     return {
-      query: sql`UPDATE jobs SET title = ${updated.title}, details = ${updated.details ?? ""}, location = ${updated.location}, people = ${updated.people},
+      query: sql`UPDATE jobs SET title = ${updated.title}, details = ${updated.details ?? ""}, department_key = ${departmentKey(updated.department ?? ANYONE)}, location = ${updated.location}, people = ${updated.people},
         hours = ${updated.hours}, shift_day = ${updated.day}, status = CASE WHEN done OR status = 'done' THEN 'done'
           WHEN ${updated.waiting} THEN 'blocked' ELSE 'needs_doing' END,
         blocked_reason = CASE WHEN ${updated.waiting} THEN blocked_reason ELSE '' END, updated_at = CURRENT_TIMESTAMP ${target}`,
@@ -139,12 +141,17 @@ export async function changeLiveShift(eventId: string, action: TrialAction, revi
     if (next === state.board) return state;
     if (action.type === "complete" && action.taskVersion === undefined && revision !== state.revision) throw new TaskChangedError();
     const change = jobChange(action, state.board, next);
+    const department = action.type === "add" ? next.tasks.at(-1)?.department : action.type === "edit" ? next.tasks.find(task => task.id === action.id)?.department : undefined;
     const rows = await sql`
       WITH writing AS (
         UPDATE events SET shift_revision = shift_revision + 1, active_shift = ${next.activeDay},
           departure_at = ${action.type === "setReadyBy" ? sql`${next.readyBy ?? null}` : sql`departure_at`},
           shift_days = ${JSON.stringify(next.days)}::jsonb, updated_at = CURRENT_TIMESTAMP
         WHERE id = ${eventId} AND archived_at IS NULL AND shift_revision = ${state.revision} RETURNING id
+      ), saved_department AS (
+        INSERT INTO departments (key, name)
+        SELECT ${departmentKey(department ?? ANYONE)}, ${department ?? ANYONE} FROM writing WHERE ${department !== undefined}
+        ON CONFLICT (key) DO NOTHING RETURNING key
       ), changed_jobs AS (${change.query})
       INSERT INTO activity (id, event_id, job_id, action, actor, description)
         SELECT ${crypto.randomUUID()}, writing.id, ${"id" in action ? action.id : null}::uuid, ${change.kind},

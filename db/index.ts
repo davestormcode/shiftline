@@ -45,6 +45,8 @@ export async function ensureSchema() {
       }
     }
     const sql = getSql();
+    await sql`CREATE TABLE IF NOT EXISTS departments (key TEXT PRIMARY KEY, name TEXT NOT NULL)`;
+    await sql`INSERT INTO departments (key, name) VALUES ('anyone', 'Anyone') ON CONFLICT (key) DO NOTHING`;
     await sql`CREATE TABLE IF NOT EXISTS events (
       id UUID PRIMARY KEY,
       name TEXT NOT NULL,
@@ -65,6 +67,7 @@ export async function ensureSchema() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'normal'`;
+    await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS department_key TEXT NOT NULL DEFAULT 'anyone'`;
     await sql`ALTER TABLE events ADD COLUMN IF NOT EXISTS pm_name TEXT NOT NULL DEFAULT ''`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0`;
     await sql`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS assignee TEXT`;

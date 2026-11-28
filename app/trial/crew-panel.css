@@ -51,6 +51,14 @@ html[data-theme="dark"] .tc-shell {
 .tc-progress b { font-weight: 600; }
 .tc-search { display: block; width: 100%; padding: 8px 12px; }
 .tc-search::placeholder { color: var(--tc-muted); opacity: 1; }
+.tc-filters { display: grid; gap: 6px; margin-bottom: 12px; }
+.tc-department-filter { display: grid; gap: 6px; color: var(--tc-ink); font-size: 14px; font-weight: 650; }
+.tc-department-filter select { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--tc-line); border-radius: 4px; color: var(--tc-ink); background: var(--tc-card); font-size: 16px; }
+.tc-include-anyone { display: flex; align-items: center; gap: 9px; min-height: 44px; color: var(--tc-ink); font-size: 15px; }
+.tc-include-anyone input { width: 20px; height: 20px; min-height: 20px; accent-color: #1a5c3a; }
+.tc-filter-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; color: var(--tc-muted); font-size: 14px; }
+.tc-filter-summary button { min-height: 44px; padding: 8px 0; color: var(--tc-ink); font-weight: 650; text-decoration: underline; }
+.tc-department-tag { display: inline-block; max-width: 100%; margin-top: 6px; padding: 3px 7px; border: 1px solid var(--tc-line); border-radius: 4px; background: var(--tc-canvas); color: var(--tc-ink); font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
 .tc-section { margin-block: 22px 0; }
 .tc-heading { justify-content: flex-start; gap: 8px; margin-bottom: 9px; }
 .tc-heading h2, .tc-completed > summary { margin: 0; font: 750 21px/1.2 var(--font-ui, Arial, sans-serif); color: var(--tc-ink); letter-spacing: -.045em; }

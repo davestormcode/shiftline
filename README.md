@@ -20,6 +20,14 @@ GIFF is disabled by default. Its server settings are `STORM_GIFF_PM_ENABLED=true
 
 Migration `drizzle/0006_storm_pm_connection.sql` adds the mapping and assertion-receipt tables. Apply the backup procedure below before a production rollout. A signed launch never mints the standalone GIFF administrator cookie.
 
+## Department tags
+
+Every job has a department tag, defaulting to the permanent **Anyone** option. PMs can choose a saved department or type a new name when adding or editing jobs. Saving it makes it available in every GIFF, including the planner embedded in STORM PM. Names are matched without regard to capitalisation or extra spaces. Departments remain available after their jobs are removed.
+
+The crew mobile view shows each job’s tag and offers a **Department** filter. Selecting a department includes **Anyone** jobs by default; crew can untick **Include Anyone jobs** for an exact match, select **Anyone** alone, or clear the filter. The filter applies to ready, waiting and completed jobs while the shift progress remains the total for the whole shift.
+
+Migration `drizzle/0007_shared_departments.sql` adds the shared department catalogue and a job department key. Existing jobs default to Anyone; their completion history and other fields are retained. Trial boards use a separate shared catalogue from live events.
+
 ## Local development
 
 ```bash
@@ -50,6 +58,8 @@ pnpm exec tsc --noEmit
 pnpm run build
 pnpm run test
 ```
+
+The optional department storage test runs the live SQL against a local PGlite engine. Set `GIFF_TEST_POSTGRES_MODULE` to the absolute path of an installed `@electric-sql/pglite` module, then run `node --test tests/departments-storage.test.mjs`. It does not use the hosted database; leave the hosted preview environment settings unset.
 
 ## Database migration, backup and recovery
 

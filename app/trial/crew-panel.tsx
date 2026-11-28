@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import AccessibleModal from "../accessible-modal";
 import StormBrand from "../storm-brand";
 import { progress, type TrialAction, type TrialBoard, type TrialTask } from "./model";
+import { ANYONE, departmentOptions, matchesDepartment } from "@/lib/departments";
 import "./crew-panel.css";
 
 type CrewPanelProps = {
@@ -33,6 +34,7 @@ function JobList({ tasks, onComplete, busy = false }: {
         <li key={task.id}>
           <div className="tc-job-content">
             <strong>{task.title}</strong>
+            <span className="tc-department-tag">{task.department || ANYONE}</span>
             <p>
               {task.location && <span>{task.location}</span>}
               <span>{task.people} {task.people === 1 ? "person" : "people"} · {durationLabel(task.hours)}</span>
@@ -61,6 +63,8 @@ function JobList({ tasks, onComplete, busy = false }: {
 export default function CrewPanel({ board, send, busy, readOnly, pmHref, eventInfo }: CrewPanelProps) {
   const [previewDay, setPreviewDay] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [department, setDepartment] = useState("");
+  const [includeAnyone, setIncludeAnyone] = useState(true);
   const [announcement, setAnnouncement] = useState("");
   const [selectedTask, setSelectedTask] = useState<TrialTask | null>(null);
   const [name, setName] = useState("");
@@ -74,7 +78,9 @@ export default function CrewPanel({ board, send, busy, readOnly, pmHref, eventIn
   const shiftTasks = board.tasks.filter(task => task.day === day.id);
   const canSearch = shiftTasks.length >= 12;
   const search = canSearch ? query.trim().toLocaleLowerCase("en-GB") : "";
-  const matches = shiftTasks.filter(task => `${task.title} ${task.location}`.toLocaleLowerCase("en-GB").includes(search));
+  const departments = departmentOptions([...board.tasks.map(task => task.department), department]);
+  const matches = shiftTasks.filter(task => matchesDepartment(task, department, includeAnyone)
+    && `${task.title} ${task.location}`.toLocaleLowerCase("en-GB").includes(search));
   const ready = matches.filter(task => !task.waiting && !task.done);
   const waiting = matches.filter(task => task.waiting && !task.done);
   const done = matches.filter(task => task.done);
@@ -138,11 +144,26 @@ export default function CrewPanel({ board, send, busy, readOnly, pmHref, eventIn
         </section>
         <span className="tc-sr" role="status">{announcement}</span>
 
+        <div className="tc-filters">
+          <label className="tc-department-filter">Department
+            <select value={department} onChange={event => setDepartment(event.target.value)}>
+              <option value="">All departments</option>
+              {departments.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          {department && department !== ANYONE && <label className="tc-include-anyone">
+            <input type="checkbox" checked={includeAnyone} onChange={event => setIncludeAnyone(event.target.checked)} /> Include Anyone jobs
+          </label>}
+          {department && <div className="tc-filter-summary">
+            <span role="status">{matches.length} {matches.length === 1 ? "job" : "jobs"} shown{department !== ANYONE && includeAnyone ? ` · ${department} and Anyone` : ` · ${department}`}</span>
+            <button type="button" onClick={() => setDepartment("")}>Clear filter</button>
+          </div>}
+        </div>
         {canSearch && <input type="search" className="tc-search" aria-label="Find a job or location" placeholder="Find a job or location" value={query} onChange={event => setQuery(event.target.value)} />}
         <section className="tc-section" aria-label={active ? "Ready to do" : "Planned jobs"}>
           <div className="tc-heading"><h2>{active ? "Ready to do" : "Planned jobs"}</h2><span>{ready.length}</span></div>
           {ready.length > 0 ? <JobList tasks={ready} onComplete={active && !readOnly ? openConfirmation : undefined} busy={busy} /> : (
-            <p className="tc-empty">{search ? "No matching jobs in this list." : summary.total === 0 ? "The PM hasn’t added any jobs to this shift yet." : summary.remaining === 0 ? "Shift complete. Thanks, team." : "The remaining jobs are waiting for the PM to release them."}</p>
+            <p className="tc-empty">{search || department ? "No matching jobs ready in this list. Check the waiting or completed jobs, or change the filters." : summary.total === 0 ? "The PM hasn’t added any jobs to this shift yet." : summary.remaining === 0 ? "Shift complete. Thanks, team." : "The remaining jobs are waiting for the PM to release them."}</p>
           )}
         </section>
 

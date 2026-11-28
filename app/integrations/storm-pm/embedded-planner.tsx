@@ -33,7 +33,8 @@ export default function EmbeddedPlanner({ eventId, jobKey, pmOrigin, expiresAt, 
   const canLeave = useCallback(() => !saving.current && !writeHold.current && !hasPlannerDraft(editor.current), []);
   const { session, renew } = usePmBridge({ eventId, jobKey, pmOrigin, expiresAt, canLeave });
   const endpoint = `/integrations/storm-pm/events/${encodeURIComponent(eventId)}/board`;
-  const accept = useCallback((fresh: LiveShiftSnapshot) => setData(old => old.revision < fresh.revision ? fresh : old), []);
+  const accept = useCallback((fresh: LiveShiftSnapshot) => setData(old => old.revision < fresh.revision
+    || (old.revision === fresh.revision && JSON.stringify(old.board.departments) !== JSON.stringify(fresh.board.departments)) ? fresh : old), []);
   const checkDraft = useCallback(() => setDirty(hasPlannerDraft(editor.current)), []);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const response = await fetch(endpoint, { cache: "no-store", signal });

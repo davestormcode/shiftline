@@ -1,4 +1,5 @@
 import { londonInputToIso } from "../../lib/london-time.ts";
+import { ANYONE, departmentKey, departmentOptions } from "../../lib/departments.ts";
 
 export type TrialTask = {
   id: string;
@@ -12,6 +13,7 @@ export type TrialTask = {
   completedBy: string;
   version?: string;
   details?: string;
+  department?: string;
   assignee?: string | null;
   blockedReason?: string;
   priority?: "high" | "normal" | "low";
@@ -23,9 +25,10 @@ export type TrialBoard = {
   activeDay: string;
   days: { id: string; label: string }[];
   tasks: TrialTask[];
+  departments?: string[];
 };
 
-type JobFields = Pick<TrialTask, "day" | "location" | "people" | "hours" | "details">;
+type JobFields = Pick<TrialTask, "day" | "location" | "people" | "hours" | "details" | "department">;
 export type TrialAction =
   | ({ type: "add"; titles: string[] } & JobFields)
   | ({ type: "edit"; id: string; title: string; waiting: boolean } & JobFields)
@@ -65,6 +68,14 @@ export function taskDescription(value: unknown, saved = "") {
   const details = clean(value, 1200, false, "job description");
   requireInput(!details.includes("\u0000"), "Check the job description.");
   return details;
+}
+
+function taskDepartment(value: unknown, names: string[] = [], saved = ANYONE) {
+  if (value === undefined) return saved;
+  const name = clean(value, 50, false, "department");
+  requireInput([...name].every(char => char >= " " && char !== "\u007f"), "Enter the department on one line.");
+  const label = name.normalize("NFC").replace(/\s+/g, " ") || ANYONE;
+  return departmentOptions(names).find(item => departmentKey(item) === departmentKey(label)) ?? label;
 }
 
 export function applyAction(board: TrialBoard, action: TrialAction): TrialBoard {
@@ -108,16 +119,18 @@ export function applyAction(board: TrialBoard, action: TrialAction): TrialBoard 
     const fields = { day: action.day, location, people: action.people, hours: action.hours };
     if (action.type === "add") {
       const details = taskDescription(action.details);
+      const department = taskDepartment(action.department, board.departments);
       requireInput(Array.isArray(action.titles) && action.titles.length > 0 && action.titles.length <= 60, "Add between 1 and 60 jobs at a time.");
       requireInput(board.tasks.length + action.titles.length <= 200, "This trial supports up to 200 jobs.");
-      const added = action.titles.map(value => ({ id: crypto.randomUUID(), ...fields, details, title: clean(value, 140, true, "job title"), waiting: false, done: false, completedBy: "" }));
-      return { ...board, tasks: [...board.tasks, ...added] };
+      const added = action.titles.map(value => ({ id: crypto.randomUUID(), ...fields, details, department, title: clean(value, 140, true, "job title"), waiting: false, done: false, completedBy: "" }));
+      return { ...board, departments: departmentOptions([...(board.departments ?? []), department]), tasks: [...board.tasks, ...added] };
     }
     const title = clean(action.title, 140, true, "job title");
     const job = board.tasks.find(t => t.id === action.id);
     requireInput(typeof action.waiting === "boolean" && job, "Choose a job on this board.");
     const details = taskDescription(action.details, job.details);
-    return { ...board, tasks: board.tasks.map(t => t.id === action.id ? { ...t, ...fields, details, title, waiting: action.waiting, version: crypto.randomUUID() } : t) };
+    const department = taskDepartment(action.department, board.departments, job.department);
+    return { ...board, departments: departmentOptions([...(board.departments ?? []), department]), tasks: board.tasks.map(t => t.id === action.id ? { ...t, ...fields, details, department, title, waiting: action.waiting, version: crypto.randomUUID() } : t) };
   }
   const task = "id" in action && board.tasks.find(t => t.id === action.id);
   requireInput(task, "Choose a job on this board.");
