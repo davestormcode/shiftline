@@ -214,7 +214,7 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
         <div className="tpm-daybar">
           <label>Plan day
             <select aria-label="Plan day" value={day.id} onChange={e => { setSelectedDayId(e.target.value); setDayForm(null); setEditing(""); setAnnouncement(""); setError(""); }} disabled={busy}>
-              {board.days.map(item => <option key={item.id} value={item.id}>{item.label}{item.id === board.activeDay ? " · Live" : ""}</option>)}
+              {board.days.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select>
           </label>
           <button type="button" aria-controls={dayForm === "rename" ? dayFormId : undefined} aria-expanded={dayForm === "rename"} onClick={e => openDayForm("rename", e.currentTarget)} disabled={busy}>Rename day</button>
