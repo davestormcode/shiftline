@@ -1,0 +1,20 @@
+.embedded-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  background: #fff4d9;
+  color: #422d12;
+  padding: .65rem max(1rem, 4vw);
+  font: 600 .9rem/1.45 var(--font-body, Arial, sans-serif);
+}
+.embedded-status button, .embedded-status a {
+  display: inline-block;
+  padding: .25rem .6rem;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 1px solid #8b794b;
+  border-radius: 4px;
+  cursor: pointer;
+}

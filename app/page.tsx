@@ -1,5 +1,5 @@
-import ShiftBoard from "./shift-board";
+import LandingPage from "./landing-page";
 
 export default function Home() {
-  return <ShiftBoard />;
+  return <LandingPage />;
 }

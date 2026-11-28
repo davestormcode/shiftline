@@ -1,19 +1,54 @@
 {
   "version": "7",
-  "dialect": "sqlite",
+  "dialect": "postgresql",
   "entries": [
     {
       "idx": 0,
-      "version": "6",
-      "when": 1785870652808,
-      "tag": "0000_productive_swordsman",
+      "version": "7",
+      "when": 1785933039913,
+      "tag": "0000_loud_vapor",
       "breakpoints": true
     },
     {
       "idx": 1,
-      "version": "6",
-      "when": 1785874698807,
-      "tag": "0001_lively_patch",
+      "version": "7",
+      "when": 1785941870006,
+      "tag": "0001_big_madelyne_pryor",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785954005759,
+      "tag": "0002_whole_baron_zemo",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1786003768750,
+      "tag": "0003_real_screwball",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1786622400000,
+      "tag": "0004_operational_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795852800000,
+      "tag": "0005_live_shifts",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795867200000,
+      "tag": "0006_storm_pm_connection",
       "breakpoints": true
     }
   ]

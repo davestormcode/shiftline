@@ -1,9 +1,19 @@
-import { ensureSchema, getD1 } from "../../../db";
+import { ensureSchema, getSql } from "../../../db";
+import { changeLiveShift, liveShiftFailure } from "../../../lib/live-shift";
+
+export const runtime = "nodejs";
+
+type JobPriority = "high" | "normal" | "low";
+type JobStatus = "needs_doing" | "blocked" | "done";
 
 type EventRow = {
   id: string;
   name: string;
-  created_at: string;
+  pm_name: string;
+  departure_at: Date | null;
+  archived_at: Date | null;
+  updated_at: Date;
+  created_at: Date;
 };
 
 type JobRow = {
@@ -11,136 +21,134 @@ type JobRow = {
   event_id: string;
   title: string;
   details: string;
-  done: number;
+  priority: JobPriority;
+  sort_order: number;
+  assignee: string | null;
+  done: boolean;
+  status: JobStatus;
+  blocked_reason: string;
   completed_by: string | null;
-  completed_at: string | null;
-  created_at: string;
+  completed_at: Date | null;
+  updated_at: Date;
+  created_at: Date;
 };
 
-async function readBoard() {
-  await ensureSchema();
-  const db = getD1();
-  const [eventResult, jobResult] = await db.batch([
-    db.prepare(
-      "SELECT id, name, created_at FROM events ORDER BY created_at DESC, rowid DESC"
-    ),
-    db.prepare(
-      "SELECT id, event_id, title, details, done, completed_by, completed_at, created_at FROM jobs ORDER BY created_at ASC, rowid ASC"
-    ),
-  ]);
+const eventLinkError = "That GIFF link isn’t available. Ask the project manager to share it again.";
+const noStoreHeaders = { "Cache-Control": "private, no-store, max-age=0" };
 
-  const jobsByEvent = new Map<string, JobRow[]>();
-  for (const row of jobResult.results as JobRow[]) {
-    const existing = jobsByEvent.get(row.event_id) ?? [];
-    existing.push(row);
-    jobsByEvent.set(row.event_id, existing);
-  }
-
-  return (eventResult.results as EventRow[]).map((event) => ({
-    id: event.id,
-    name: event.name,
-    createdAt: event.created_at,
-    jobs: (jobsByEvent.get(event.id) ?? []).map((job) => ({
-      id: job.id,
-      title: job.title,
-      details: job.details,
-      done: Boolean(job.done),
-      completedBy: job.completed_by,
-      completedAt: job.completed_at,
-      createdAt: job.created_at,
-    })),
-  }));
+function isUuid(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
 function text(value: unknown, maxLength: number) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
-export async function GET() {
+function priority(value: unknown): JobPriority {
+  return value === "high" || value === "low" ? value : "normal";
+}
+
+function status(value: unknown, done: boolean): JobStatus {
+  if (value === "blocked") return "blocked";
+  if (value === "done" || done) return "done";
+  return "needs_doing";
+}
+
+async function readEvent(eventId: string) {
+  await ensureSchema();
+  const sql = getSql();
+  const eventRows = await sql`
+    SELECT id, name, pm_name, departure_at, archived_at, updated_at, created_at
+    FROM events
+    WHERE id = ${eventId}
+    LIMIT 1
+  `;
+  const [event] = eventRows as EventRow[];
+  if (!event) return null;
+
+  const jobRows = await sql`
+    SELECT id, event_id, title, details, priority, sort_order, assignee, done, status,
+      blocked_reason, completed_by, completed_at, updated_at, created_at
+    FROM jobs
+    WHERE event_id = ${eventId} AND archived_at IS NULL
+    ORDER BY
+      CASE WHEN status = 'done' THEN 1 ELSE 0 END ASC,
+      CASE WHEN status <> 'done' THEN sort_order END ASC,
+      CASE WHEN status = 'done' THEN completed_at END DESC NULLS LAST,
+      created_at ASC,
+      id ASC
+  `;
+  const jobs = jobRows as JobRow[];
+
+  return {
+    id: event.id,
+    name: event.name,
+    pmName: event.pm_name,
+    departureAt: event.departure_at?.toISOString() ?? null,
+    archived: Boolean(event.archived_at),
+    archivedAt: event.archived_at?.toISOString() ?? null,
+    updatedAt: event.updated_at.toISOString(),
+    createdAt: event.created_at.toISOString(),
+    jobs: jobs.map((job) => ({
+      id: job.id,
+      title: job.title,
+      details: job.details,
+      priority: priority(job.priority),
+      assignee: job.assignee,
+      status: status(job.status, job.done),
+      blockedReason: job.blocked_reason,
+      done: job.done || job.status === "done",
+      completedBy: job.completed_by,
+      completedAt: job.completed_at?.toISOString() ?? null,
+      updatedAt: job.updated_at.toISOString(),
+      createdAt: job.created_at.toISOString(),
+    })),
+  };
+}
+
+export async function GET(request: Request) {
   try {
-    return Response.json({ events: await readBoard() });
+    const eventId = text(new URL(request.url).searchParams.get("eventId"), 64);
+    if (!isUuid(eventId)) return Response.json({ error: eventLinkError }, { status: 404, headers: noStoreHeaders });
+    const event = await readEvent(eventId);
+    if (!event) return Response.json({ error: eventLinkError }, { status: 404, headers: noStoreHeaders });
+    return Response.json({ event }, { headers: noStoreHeaders });
   } catch (error) {
-    console.error("Failed to read board", error);
-    return Response.json(
-      { error: "We couldn’t load the shift board. Please try again." },
-      { status: 500 }
-    );
+    console.error("Failed to read event board", error);
+    return Response.json({ error: "We couldn’t load the GIFF. Please try again." }, { status: 500, headers: noStoreHeaders });
   }
 }
 
+// Older crew packs and already-open screens can still submit a completion.
 export async function POST(request: Request) {
   try {
-    await ensureSchema();
-    const db = getD1();
-    const payload = (await request.json()) as Record<string, unknown>;
-    const action = text(payload.action, 32);
-
-    if (action === "createEvent") {
-      const name = text(payload.name, 80);
-      if (!name) {
-        return Response.json({ error: "Give the event a name." }, { status: 400 });
-      }
-      const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO events (id, name) VALUES (?, ?)").bind(id, name).run();
-      return Response.json({ events: await readBoard(), selectedEventId: id }, { status: 201 });
+    const payload = await request.json().catch(() => null);
+    if (payload?.action !== "completeJob") {
+      return Response.json({ error: "Open the event PM page to change the plan." }, { status: 403, headers: noStoreHeaders });
     }
-
-    if (action === "createJob") {
-      const eventId = text(payload.eventId, 64);
-      const title = text(payload.title, 140);
-      const details = text(payload.details, 1200);
-      if (!eventId || !title) {
-        return Response.json({ error: "Add a short job title." }, { status: 400 });
-      }
-      const event = await db.prepare("SELECT id FROM events WHERE id = ?").bind(eventId).first();
-      if (!event) {
-        return Response.json({ error: "That event is no longer available." }, { status: 404 });
-      }
-      await db
-        .prepare("INSERT INTO jobs (id, event_id, title, details) VALUES (?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), eventId, title, details)
-        .run();
-      return Response.json({ events: await readBoard() }, { status: 201 });
+    const eventId = text(payload.eventId, 64);
+    const jobId = text(payload.jobId, 64);
+    if (!isUuid(eventId) || !isUuid(jobId)) {
+      return Response.json({ error: "Choose a valid GIFF and task." }, { status: 400, headers: noStoreHeaders });
     }
-
-    if (action === "completeJob") {
-      const jobId = text(payload.jobId, 64);
-      const initials = text(payload.initials, 4).toUpperCase();
-      if (!jobId || !/^[A-Z0-9]{1,4}$/.test(initials)) {
-        return Response.json(
-          { error: "Add 1–4 letters or numbers for your initials." },
-          { status: 400 }
-        );
+    // Older open pages supplied neither a task version nor a board revision.
+    // They may finish untouched work, but cannot replay a completion after a PM reopens it.
+    let revision = payload.revision;
+    if (revision === undefined) {
+      await ensureSchema();
+      const [job] = await getSql()`
+        SELECT e.shift_revision, j.done OR j.status = 'done' AS done,
+          EXISTS (SELECT 1 FROM activity a WHERE a.event_id=e.id AND a.job_id=j.id
+            AND a.action IN ('task_completed', 'completion_undone')) AS previously_completed
+        FROM events e JOIN jobs j ON j.event_id=e.id WHERE e.id=${eventId} AND j.id=${jobId}
+      `;
+      if (!job) return Response.json({ error: eventLinkError }, { status: 404, headers: noStoreHeaders });
+      if (payload.taskVersion === undefined && !job.done && job.previously_completed) {
+        return Response.json({ error: "Refresh the crew page to confirm this reopened job." }, { status: 409, headers: noStoreHeaders });
       }
-      await db
-        .prepare(
-          "UPDATE jobs SET done = 1, completed_by = ?, completed_at = CURRENT_TIMESTAMP WHERE id = ?"
-        )
-        .bind(initials, jobId)
-        .run();
-      return Response.json({ events: await readBoard() });
+      revision = job.shift_revision;
     }
-
-    if (action === "reopenJob") {
-      const jobId = text(payload.jobId, 64);
-      if (!jobId) {
-        return Response.json({ error: "Choose a job to reopen." }, { status: 400 });
-      }
-      await db
-        .prepare(
-          "UPDATE jobs SET done = 0, completed_by = NULL, completed_at = NULL WHERE id = ?"
-        )
-        .bind(jobId)
-        .run();
-      return Response.json({ events: await readBoard() });
-    }
-
-    return Response.json({ error: "Unknown action." }, { status: 400 });
-  } catch (error) {
-    console.error("Failed to update board", error);
-    return Response.json(
-      { error: "That update didn’t stick. Please try again." },
-      { status: 500 }
-    );
-  }
+    await changeLiveShift(eventId, { type: "complete", id: jobId, completedBy: payload.completedBy ?? payload.initials, taskVersion: payload.taskVersion }, revision);
+    return Response.json({ event: await readEvent(eventId), announcement: "Task marked done." }, { headers: noStoreHeaders });
+  } catch (error) { return liveShiftFailure(error); }
 }
