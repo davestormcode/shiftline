@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { hasPmSession } from "@/lib/pm-auth";
 import { LiveShiftError, readLiveShift } from "@/lib/live-shift";
+import { getStormPmConfig } from "@/lib/storm-pm-contract";
+import StormPmLink from "./storm-pm-link";
 import BoardClient from "../trial/trial-client";
 import type { TrialView } from "../trial/links";
 import "../trial/trial.css";
@@ -39,5 +41,9 @@ export default async function EventView({ params, view }: EventPageProps & { vie
   const host = request.get("host") || "localhost:3000";
   const protocol = request.get("x-forwarded-proto") === "https" || !/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "https" : "http";
   const crewUrl = `${protocol}://${host}/events/${encodeURIComponent(eventId)}`;
-  return <BoardClient key={eventId + view} id={eventId} view={view} liveCrewUrl={crewUrl} initial={await eventBoard(eventId)} />;
+  const initial = await eventBoard(eventId);
+  return <>
+    <BoardClient key={eventId + view} id={eventId} view={view} liveCrewUrl={crewUrl} initial={initial} />
+    {view === "pm" && initial && !initial.archived && getStormPmConfig() && <StormPmLink eventId={eventId} />}
+  </>;
 }

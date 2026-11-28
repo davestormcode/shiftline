@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import StormBrand from "../storm-brand";
 import { progress, type TrialAction, type TrialBoard, type TrialTask } from "./model";
+import { registerDraftForm, acceptJobEntry } from "@/lib/planner-drafts";
 import "./pm-panel.css";
 
 type PmProps = {
@@ -12,6 +13,7 @@ type PmProps = {
   links: Record<"crew" | "landscape" | "portrait", string>;
   dashboardHref?: string;
   eventInfo?: ReactNode;
+  trackDrafts?: boolean;
 };
 type Save = (action: TrialAction) => Promise<TrialBoard | null>;
 
@@ -24,12 +26,13 @@ function EstimateFields({ task }: { task?: TrialTask }) {
   );
 }
 
-function JobEditor({ task, days, busy, send, onClose }: {
+function JobEditor({ task, days, busy, send, onClose, trackDrafts }: {
   task: TrialTask;
   days: TrialBoard["days"];
   busy: boolean;
   send: Save;
   onClose: () => void;
+  trackDrafts: boolean;
 }) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,7 +47,7 @@ function JobEditor({ task, days, busy, send, onClose }: {
   }
 
   return (
-    <form className="tpm-editor" onSubmit={save} aria-label={`Edit ${task.title}`}>
+    <form ref={trackDrafts ? registerDraftForm : undefined} className="tpm-editor" onSubmit={save} aria-label={`Edit ${task.title}`}>
       <fieldset disabled={busy}>
         <label>Job name<input autoFocus name="title" maxLength={140} required defaultValue={task.title} /></label>
         <div className="tpm-estimates">
@@ -66,7 +69,7 @@ function JobEditor({ task, days, busy, send, onClose }: {
   );
 }
 
-function AddJobs({ day, label, send, busy }: { day: string; label: string; send: Save; busy: boolean }) {
+function AddJobs({ day, label, send, busy, trackDrafts }: { day: string; label: string; send: Save; busy: boolean; trackDrafts: boolean }) {
   const [receipt, setReceipt] = useState("");
   const [titles, setTitles] = useState("");
   const lines = titles.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
@@ -80,6 +83,7 @@ function AddJobs({ day, label, send, busy }: { day: string; label: string; send:
       hours: Number(values.get("hours")), people: Number(values.get("people")),
     })) {
       setReceipt(`${lines.length === 1 ? "1 job" : `${lines.length} jobs`} added to ${label}.`);
+      if (trackDrafts) acceptJobEntry(form);
       setTitles("");
       form.querySelector("textarea")?.focus();
     }
@@ -87,7 +91,7 @@ function AddJobs({ day, label, send, busy }: { day: string; label: string; send:
   return (
     <section className="tpm-card" id="tpm-add-jobs">
       <h2>Add jobs</h2>
-      <form onSubmit={add}>
+      <form ref={trackDrafts ? registerDraftForm : undefined} onSubmit={add}>
         <fieldset disabled={busy}>
           <label>Job names <span className="tpm-hint">One per line</span>
             <textarea name="titles" rows={3} required value={titles} onChange={e => { setTitles(e.target.value); setReceipt(""); }} placeholder={"Build stage\nLay carpet"} />
@@ -137,7 +141,7 @@ function EventLinks({ links }: Pick<PmProps, "links">) {
   );
 }
 
-export default function PmPanel({ board, send, busy, links, eventInfo, dashboardHref }: PmProps) {
+export default function PmPanel({ board, send, busy, links, eventInfo, dashboardHref, trackDrafts = false }: PmProps) {
   const [selectedDayId, setSelectedDayId] = useState("");
   const [dayForm, setDayForm] = useState<"add" | "rename" | null>(null);
   const [editing, setEditing] = useState("");
@@ -222,9 +226,9 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
           {isLive ? <span className="tpm-live"><i /> Live for crew</span> :
             <button type="button" className="tpm-activate" disabled={busy} onClick={() => save({ type: "activate", day: day.id })}>Make live for crew</button>}
         </div>
-        {dayForm && <form key={dayForm} className="tpm-day-form" id={dayFormId} aria-label={dayForm === "rename" ? "Rename selected day" : "Add a day"} onSubmit={saveDay}
+        {dayForm && <form ref={trackDrafts ? registerDraftForm : undefined} key={dayForm} className="tpm-day-form" id={dayFormId} aria-label={dayForm === "rename" ? "Rename selected day" : "Add a day"} onSubmit={saveDay}
           onKeyDown={e => { if (e.key === "Escape" && !busy) { e.preventDefault(); closeDayForm(); } }}>
-          <label>Day name<input autoFocus maxLength={50} placeholder="e.g. Tuesday morning" value={dayLabel} onFocus={e => e.currentTarget.select()} onChange={e => setDayLabel(e.target.value)} required disabled={busy} /></label>
+          <label>Day name<input name="label" autoFocus maxLength={50} placeholder="e.g. Tuesday morning" value={dayLabel} onFocus={e => e.currentTarget.select()} onChange={e => setDayLabel(e.target.value)} required disabled={busy} /></label>
           <button className="tpm-primary" type="submit" disabled={busy || !dayLabel.trim()}>{dayForm === "rename" ? "Save name" : "Add day"}</button>
           <button type="button" disabled={busy} onClick={closeDayForm}>Cancel</button>
         </form>}
@@ -258,14 +262,14 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
                       <button type="button" className="tpm-edit" disabled={busy} aria-label={`Edit ${task.title}`} aria-expanded={editing === task.id} onClick={() => setEditing(editing === task.id ? "" : task.id)}>Edit</button>
                     </div>
                   </div>
-                  {editing === task.id && <JobEditor task={task} days={board.days} busy={busy} send={save} onClose={() => setEditing("")} />}
+                  {editing === task.id && <JobEditor task={task} days={board.days} busy={busy} send={save} trackDrafts={trackDrafts} onClose={() => setEditing("")} />}
                 </li>
               ))}
             </ol>
             <span className="tpm-sr" role="status">{announcement}</span>
           </section>
           <aside className="tpm-aside">
-            <AddJobs key={day.id} day={day.id} label={day.label} send={save} busy={busy} />
+            <AddJobs key={day.id} day={day.id} label={day.label} send={save} busy={busy} trackDrafts={trackDrafts} />
             <EventLinks links={links} />
           </aside>
         </div>

@@ -1,0 +1,6 @@
+.storm-pm-link { width: min(100% - 2rem, 70rem); margin: 1rem auto 2rem; padding: 1rem; border: 1px solid var(--line); border-radius: .3rem; color: var(--ink); background: var(--canvas); font-size: .93rem; }
+.storm-pm-link summary { cursor: pointer; font-weight: 700; }
+.storm-pm-link p { margin: .7rem 0; overflow-wrap: anywhere; }
+.storm-pm-link label { display: grid; gap: .4rem; margin-top: 1rem; max-width: 30rem; font-weight: 600; }
+.storm-pm-link input, .storm-pm-link button { border: 1px solid var(--line); border-radius: .25rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--canvas); }
+.storm-pm-link button { cursor: pointer; font-weight: 600; }

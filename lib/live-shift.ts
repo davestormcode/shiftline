@@ -116,7 +116,7 @@ function jobChange(action: TrialAction, before: TrialBoard, after: TrialBoard) {
   };
 }
 
-export async function changeLiveShift(eventId: string, action: TrialAction, revision: number) {
+export async function changeLiveShift(eventId: string, action: TrialAction, revision: number, plannerActor = "PM") {
   if (!action || typeof action !== "object" || !Number.isSafeInteger(revision) || revision < 0) {
     throw new TrialInputError("Refresh the board and try again.");
   }
@@ -136,7 +136,7 @@ export async function changeLiveShift(eventId: string, action: TrialAction, revi
       ), changed_jobs AS (${change.query})
       INSERT INTO activity (id, event_id, job_id, action, actor, description)
         SELECT ${crypto.randomUUID()}, writing.id, ${"id" in action ? action.id : null}::uuid, ${change.kind},
-          ${action.type === "complete" ? action.initials.trim() || "Crew" : "PM"}, ${change.description}
+          ${action.type === "complete" ? action.initials.trim() || "Crew" : plannerActor}, ${change.description}
         FROM writing RETURNING id
     `;
     if (rows.length) return readLiveShift(eventId);

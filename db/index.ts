@@ -19,7 +19,7 @@ function databaseUrl() {
   return value;
 }
 
-function scopedDatabaseUrl() {
+export function scopedDatabaseUrl() {
   const value = databaseUrl();
   if (!configuredSchema()) return value;
   const url = new URL(value);

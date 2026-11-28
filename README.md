@@ -10,6 +10,16 @@ Crew can open `/events/<event-id>` from the crew pack or the QR on either screen
 
 Vercel Preview deployments use an isolated `shiftline_preview` PostgreSQL database when `STORM_GIFF_DB_SCHEMA=storm_giff_preview` is scoped to the Preview environment. The flag is intentionally strict and creates/selects that fixed preview database without exposing credentials. Preview testing therefore cannot alter production GIFF records, even when both environments share the same Neon project. Never set this variable for Production.
 
+## Opening a GIFF from STORM PM
+
+The optional connection lets an authorised PM open the selected job's GIFF inside the PM tab. An initial signed launch creates a GIFF or finds its existing link. Reopening uses permanent PM and On Rent job identities. Job names, departure times and planning data already saved in GIFF stay with the same event. To connect a manually created GIFF before its first PM launch, sign in to that event's standalone GIFF PM page and use the STORM PM link control with its exact saved job key.
+
+GIFF accepts the PM handover's v1 signed assertions at `POST /integrations/storm-pm/launch`. It records each assertion once, resolves all supplied aliases in a transaction, and reads back the event. The embedded planner receives an HttpOnly event-specific session lasting 30 minutes. Renewals require PM to reauthorise the same event and actor and are bounded to eight hours from the initial launch. An expired save requires a fresh user action. GIFF only uses the signed job snapshot. Initial display names use up to 80 characters and the creation activity stores the full source snapshot.
+
+GIFF is disabled by default. Its server settings are `STORM_GIFF_PM_ENABLED=true` and a dedicated `STORM_PM_GIFF_SECRET` of 64 hex characters. PM has its own independent `STORM_GIFF_ENABLED` switch. Production accepts launches from `https://pm.storm-tools.com` on `https://giff.storm-tools.com`. For local development, set separate loopback HTTP origins via `STORM_GIFF_PM_DEV_ORIGIN` and `STORM_GIFF_DEV_ORIGIN`. A hosted receiver preview requires the isolated preview database, its own secret and a pinned `STORM_GIFF_PM_PREVIEW_ORIGIN`. A protected single-origin fixture additionally requires `STORM_GIFF_PM_PREVIEW_ORIGIN=self` and `STORM_GIFF_PM_PREVIEW_FIXTURE=true`.
+
+Migration `drizzle/0006_storm_pm_connection.sql` adds the mapping and assertion-receipt tables. Apply the backup procedure below before a production rollout. A signed launch never mints the standalone GIFF administrator cookie.
+
 ## Local development
 
 ```bash

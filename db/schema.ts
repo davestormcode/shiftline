@@ -1,4 +1,5 @@
-import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const events = pgTable("events", {
   id: uuid("id").primaryKey(),
@@ -71,3 +72,22 @@ export const pmLoginAttempts = pgTable("pm_login_attempts", {
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const stormPmJobLinks = pgTable("storm_pm_job_links", {
+  issuer: text("issuer").notNull(),
+  jobKey: text("job_key").notNull(),
+  eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  primaryKey({ columns: [table.issuer, table.jobKey] }),
+  uniqueIndex("storm_pm_one_key_per_source").on(table.eventId, table.issuer, sql`split_part(${table.jobKey}, ':', 1)`),
+]);
+
+export const stormPmLaunchReceipts = pgTable("storm_pm_launch_receipts", {
+  issuer: text("issuer").notNull(),
+  jti: uuid("jti").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.issuer, table.jti] }),
+  index("storm_pm_receipt_expiry").on(table.expiresAt),
+]);
