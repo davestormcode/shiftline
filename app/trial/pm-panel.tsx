@@ -161,7 +161,8 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
       return null;
     }
   }
-  const day = board.days.find(item => item.id === selectedDayId) ?? board.days.find(item => item.id === board.activeDay) ?? board.days[0];
+  const liveDay = board.days.find(item => item.id === board.activeDay);
+  const day = board.days.find(item => item.id === selectedDayId) ?? liveDay ?? board.days[0];
   if (!day) return null;
   const tasks = board.tasks.filter(task => task.day === day.id);
   const isLive = day.id === board.activeDay;
@@ -223,8 +224,10 @@ export default function PmPanel({ board, send, busy, links, eventInfo, dashboard
           </label>
           <button type="button" aria-controls={dayForm === "rename" ? dayFormId : undefined} aria-expanded={dayForm === "rename"} onClick={e => openDayForm("rename", e.currentTarget)} disabled={busy}>Rename day</button>
           <button type="button" aria-controls={dayForm === "add" ? dayFormId : undefined} aria-expanded={dayForm === "add"} onClick={e => openDayForm("add", e.currentTarget)} disabled={busy || board.days.length >= 30}>+ Add day</button>
-          {isLive ? <span className="tpm-live"><i /> Live for crew</span> :
-            <button type="button" className="tpm-activate" disabled={busy} onClick={() => save({ type: "activate", day: day.id })}>Make live for crew</button>}
+          <div className="tpm-live-controls">
+            {liveDay && <span className="tpm-live" role="status"><i aria-hidden="true" /><span><strong>{liveDay.label}</strong> is live for crew and both screens</span></span>}
+            {!isLive && <button type="button" className="tpm-activate" disabled={busy} onClick={() => save({ type: "activate", day: day.id })}>Make {day.label} live</button>}
+          </div>
         </div>
         {dayForm && <form ref={trackDrafts ? registerDraftForm : undefined} key={dayForm} className="tpm-day-form" id={dayFormId} aria-label={dayForm === "rename" ? "Rename selected day" : "Add a day"} onSubmit={saveDay}
           onKeyDown={e => { if (e.key === "Escape" && !busy) { e.preventDefault(); closeDayForm(); } }}>

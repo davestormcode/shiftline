@@ -75,7 +75,6 @@ function JobQueue({ jobs, orientation }: { jobs: ListedJob[]; orientation: Displ
   const measureRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Measurements | null>(null);
   const [position, setPosition] = useState(0);
-  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const area = areaRef.current;
@@ -98,21 +97,16 @@ function JobQueue({ jobs, orientation }: { jobs: ListedJob[]; orientation: Displ
   const count = pages.length;
   const page = count ? position % count : 0;
   useEffect(() => {
-    if (paused || count < 2) return;
-    const timer = window.setTimeout(() => setPosition((old) => (old + 1) % count), 15000);
-    return () => window.clearTimeout(timer);
-  }, [count, paused, position]);
+    if (count < 2) return;
+    const timer = window.setInterval(() => setPosition((old) => (old + 1) % count), 15000);
+    return () => window.clearInterval(timer);
+  }, [count]);
 
   return (
     <section className="giff-screen-queue" aria-label="Job list">
       <div className="giff-screen-queue-bar">
         <h2>Running order</h2>
-        {count > 1 && <div className="giff-screen-pagination">
-          <button type="button" aria-label="Previous page" onClick={() => setPosition((page + count - 1) % count)}>‹</button>
-          <span>Page {page + 1} of {count}</span>
-          <button type="button" aria-label="Next page" onClick={() => setPosition((page + 1) % count)}>›</button>
-          <button type="button" aria-label={paused ? "Resume page rotation" : "Pause page rotation"} aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? "Play" : "Pause"}</button>
-        </div>}
+        {count > 1 && <span className="giff-screen-pagination">Page {page + 1} of {count}</span>}
       </div>
       <div className="giff-screen-queue-area" ref={areaRef}>
         <div className="giff-screen-columns">
@@ -146,7 +140,7 @@ export default function DisplayPanel({ board, orientation, crewUrl, eventInfo }:
             <div className="giff-screen-event">
               <StormBrand />
               <h1>{board.name}</h1>
-              {day && <p>{day.label}</p>}
+              {day && <p className="giff-screen-day">{day.label}</p>}
               {eventInfo}
             </div>
             {crewUrl && <a className="giff-screen-qr" href={crewUrl} aria-label="Open the crew job list">

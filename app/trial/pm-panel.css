@@ -49,9 +49,10 @@
 .trial-pm textarea { resize: vertical; }
 .trial-pm .tpm-daybar label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
 .trial-pm .tpm-daybar select { width: auto; max-width: 100%; font-weight: 650; }
-.trial-pm .tpm-live, .trial-pm .tpm-activate { margin-left: auto; }
-.trial-pm .tpm-live { display: inline-flex; align-items: center; gap: 6px; color: #235e3e; font-size: 13px; font-weight: 650; }
-.trial-pm .tpm-live i { width: 7px; height: 7px; background: #28814d; border-radius: 50%; }
+.trial-pm .tpm-live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; margin-inline-start: auto; }
+.trial-pm .tpm-activate { max-width: 100%; overflow-wrap: anywhere; }
+.trial-pm .tpm-live { display: inline-flex; align-items: center; gap: 6px; color: #235e3e; font-size: 13px; overflow-wrap: anywhere; }
+.trial-pm .tpm-live i { flex: 0 0 7px; height: 7px; background: #28814d; border-radius: 50%; }
 .trial-pm .tpm-day-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 0 0 16px; }
 .trial-pm .tpm-day-form label { width: min(100%, 300px); }
 .trial-pm .tpm-error { padding: 10px 15px; margin-bottom: 12px; color: #821e24; border-left: 3px solid #b0282e; background: #fff4f4; }
@@ -117,6 +118,7 @@
   .trial-pm .tpm-daybar { padding: 10px; gap: 8px; }
   .trial-pm .tpm-daybar label { width: 100%; }
   .trial-pm .tpm-daybar select { flex: 1; min-width: 0; }
+  .trial-pm .tpm-live-controls { width: 100%; margin-inline-start: 0; }
   .trial-pm .tpm-aside { grid-template-columns: 1fr; }
   .trial-pm .tpm-job-line { grid-template-columns: 2ch minmax(0, 1fr) auto; gap: 6px; padding: 9px 7px; }
   .trial-pm .tpm-handle { display: none; }
