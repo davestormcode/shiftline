@@ -311,9 +311,9 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
         </form>}
         {error && <p className="tpm-error" role="alert">{error}</p>}
         <div className="tpm-workspace">
-          <section className="tpm-card tpm-running-order">
+          <section className="tpm-card tpm-running-order" aria-label="Jobs">
             <div className="tpm-order-head">
-              <div><h2>Running order</h2><p>{tasks.length ? `${summary.done} of ${summary.total} jobs complete · ${summary.percent}% of planned work` : day.label}</p></div>
+              <p>{tasks.length ? `${summary.done} of ${summary.total} jobs complete · ${summary.percent}% of planned work` : day.label}</p>
               <a className="tpm-add-shortcut" href="#tpm-add-jobs">+ Add jobs</a>
             </div>
             {tasks.length > 0 && <progress className="tpm-progress" value={summary.percent} max={100} aria-label={`Planned work complete for ${day.label}`} />}

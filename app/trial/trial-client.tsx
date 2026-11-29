@@ -70,6 +70,6 @@ export default function BoardClient({ id, view, initial = null, liveCrewUrl }: P
     {view === "pm" ? <PmPanel board={data.board} busy={busy || !!data.archived} send={send} links={links} eventInfo={info}
       readyBy={readyBy} archived={data.archived} dashboardHref={liveCrewUrl ? `/pm#event-${id}` : undefined}/> :
       view === "crew" ? <CrewPanel board={data.board} busy={busy} send={send} readOnly={data.archived} eventInfo={info} pmHref={liveCrewUrl ? `${liveCrewUrl}/pm` : undefined}/> :
-      <DisplayPanel board={data.board} orientation={view} crewUrl={links.crew} eventInfo={info}/>}
+      <DisplayPanel board={data.board} orientation={view} crewUrl={links.crew} departureAt={readyBy}/>}
   </>;
 }

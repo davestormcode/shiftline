@@ -50,7 +50,7 @@ test("includes the finished STORM GIFF app shell, PM area, display, metadata, an
   assert.match(digitalDisplay, /Crew job list QR code/);
   assert.match(digitalDisplay, /marginSize=\{4\}/);
   assert.match(digitalDisplay, /ResizeObserver/);
-  assert.match(digitalDisplay, /Running order/);
+  assert.doesNotMatch(digitalDisplay, /<h2>Running order<\/h2>/);
   assert.doesNotMatch(digitalDisplay, /Up next/);
   assert.match(digitalDisplayPage, /view="portrait"/);
   assert.match(presentationPage, /view="landscape"/);

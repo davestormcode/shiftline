@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import StormBrand from "../storm-brand";
+import DisplayTiming from "./display-timing";
 import { progress, type TrialBoard } from "./model";
 import "./display-panel.css";
 
@@ -10,7 +11,7 @@ type DisplayProps = {
   board: TrialBoard;
   orientation: "landscape" | "portrait";
   crewUrl: string;
-  eventInfo?: ReactNode;
+  departureAt: string | null;
 };
 
 type ListedJob = { task: TrialBoard["tasks"][number]; number: number };
@@ -71,6 +72,7 @@ function paginate(jobs: ListedJob[], columns: number, size: Measurements | null)
 
 function JobQueue({ jobs, orientation }: { jobs: ListedJob[]; orientation: DisplayProps["orientation"] }) {
   const columnCount = orientation === "portrait" ? 1 : 2;
+  const queueRef = useRef<HTMLElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Measurements | null>(null);
@@ -79,17 +81,42 @@ function JobQueue({ jobs, orientation }: { jobs: ListedJob[]; orientation: Displ
   useEffect(() => {
     const area = areaRef.current;
     const measure = measureRef.current;
-    if (!area || !measure) return;
+    const queue = queueRef.current;
+    if (!area || !measure || !queue) return;
     const rows = Array.from(measure.children);
     const observer = new ResizeObserver(() => {
       const available = area.getBoundingClientRect().height;
-      const heights = rows.map((row) => row.getBoundingClientRect().height);
-      if (!available || heights.some((h) => !h)) return;
-      setSize((old) => old?.available === available && heights.length === old.heights.length &&
-        heights.every((height, index) => height === old.heights[index]) ? old : { available, heights });
+      if (!available) return;
+      const atScale = (scale: number) => {
+        measure.style.setProperty("--job-scale", String(scale));
+        return { available, heights: rows.map((row) => row.getBoundingClientRect().height) };
+      };
+      let scale = 1;
+      let measured = atScale(scale);
+      if (measured.heights.some((height) => !height)) return;
+      if (paginate(jobs, columnCount, measured).length > 1) {
+        // CSS clamps every job label at 10px. Find the largest layout that fits;
+        // only paginate if the entire list cannot fit at that minimum size.
+        scale = 0;
+        measured = atScale(scale);
+        if (paginate(jobs, columnCount, measured).length <= 1) {
+          let upper = 1;
+          for (let pass = 0; pass < 9; pass++) {
+            const candidate = (scale + upper) / 2;
+            const candidateSize = atScale(candidate);
+            if (paginate(jobs, columnCount, candidateSize).length <= 1) {
+              scale = candidate;
+              measured = candidateSize;
+            } else upper = candidate;
+          }
+        }
+      }
+      queue.style.setProperty("--job-scale", String(scale));
+      measure.style.removeProperty("--job-scale");
+      setSize((old) => old?.available === available && measured.heights.length === old.heights.length &&
+        measured.heights.every((height, index) => height === old.heights[index]) ? old : measured);
     });
     observer.observe(area);
-    rows.forEach((row) => observer.observe(row));
     return () => observer.disconnect();
   }, [jobs, columnCount]);
 
@@ -103,11 +130,10 @@ function JobQueue({ jobs, orientation }: { jobs: ListedJob[]; orientation: Displ
   }, [count]);
 
   return (
-    <section className="giff-screen-queue" aria-label="Job list">
-      <div className="giff-screen-queue-bar">
-        <h2>Running order</h2>
-        {count > 1 && <span className="giff-screen-pagination">Page {page + 1} of {count}</span>}
-      </div>
+    <section ref={queueRef} className="giff-screen-queue" aria-label="Job list">
+      {count > 1 && <div className="giff-screen-queue-bar">
+        <span className="giff-screen-pagination">Page {page + 1} of {count}</span>
+      </div>}
       <div className="giff-screen-queue-area" ref={areaRef}>
         <div className="giff-screen-columns">
           {pages[page]?.map((column, index) => (
@@ -122,12 +148,11 @@ function JobQueue({ jobs, orientation }: { jobs: ListedJob[]; orientation: Displ
   );
 }
 
-export default function DisplayPanel({ board, orientation, crewUrl, eventInfo }: DisplayProps) {
+export default function DisplayPanel({ board, orientation, crewUrl, departureAt }: DisplayProps) {
   const jobs = useMemo(() => board.tasks.filter((task) => task.day === board.activeDay)
     .map((task, index) => ({ task, number: index + 1 })), [board.tasks, board.activeDay]);
   const outstanding = useMemo(() => jobs.filter(({ task }) => !task.done), [jobs]);
   const waiting = outstanding.filter(({ task }) => task.waiting).length;
-  const day = board.days.find((d) => d.id === board.activeDay);
   const { done, total, percent } = progress(board, board.activeDay);
   const ready = total - done - waiting;
   const hoursLeft = jobs.reduce((sum, { task }) => sum + (task.done ? 0 : task.people * task.hours), 0);
@@ -140,9 +165,8 @@ export default function DisplayPanel({ board, orientation, crewUrl, eventInfo }:
             <div className="giff-screen-event">
               <StormBrand />
               <h1>{board.name}</h1>
-              {day && <p className="giff-screen-day">{day.label}</p>}
-              {eventInfo}
             </div>
+            <DisplayTiming departureAt={departureAt} />
             {crewUrl && <a className="giff-screen-qr" href={crewUrl} aria-label="Open the crew job list">
               <QRCodeSVG value={crewUrl} level="M" size={160} marginSize={4} title="Crew job list QR code" />
               <span>Crew link</span>

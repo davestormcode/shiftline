@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { departureCountdown } from "../lib/countdown.ts";
+import { departureCountdown, displayDepartureCountdown } from "../lib/countdown.ts";
 import { isoToLondonInput, londonInputToIso, londonLeaveTime } from "../lib/london-time.ts";
 import { refreshFreshness } from "../lib/refresh-freshness.ts";
 
@@ -23,6 +23,23 @@ test("Europe/London ready-by inputs follow GMT, BST and clock-change validation"
   assert.equal(isoToLondonInput("2026-07-15T11:00:00.000Z"), "2026-07-15T12:00");
   assert.equal(londonLeaveTime("2026-07-15T22:30:00.000Z"), "23:30");
   assert.throws(() => londonInputToIso("2026-03-29T01:30"), /does not exist/i);
+});
+
+test("display departure countdown uses total hours, minute boundaries and overdue states", () => {
+  const departure = "2026-12-01T00:00:00.000Z";
+  assert.deepEqual(displayDepartureCountdown(departure, new Date("2026-11-29T16:15:00.000Z")), {
+    label: "Leave site in", value: "31h 45m", overdue: false,
+  });
+  assert.equal(displayDepartureCountdown(departure, new Date("2026-11-30T23:59:59.000Z")).value, "0h 01m");
+  assert.deepEqual(displayDepartureCountdown(departure, new Date(departure)), {
+    label: "Leave site now", value: "0h 00m", overdue: false,
+  });
+  assert.deepEqual(displayDepartureCountdown(departure, new Date("2026-12-01T01:05:30.000Z")), {
+    label: "Past departure by", value: "1h 05m", overdue: true,
+  });
+  assert.equal(displayDepartureCountdown(null, at(0)).value, "Not set");
+  assert.equal(displayDepartureCountdown("invalid", at(0)).value, "Not set");
+  assert.equal(displayDepartureCountdown("2026-03-29T02:30:00+01:00", new Date("2026-03-29T00:30:00Z")).value, "1h 00m");
 });
 
 test("refresh freshness distinguishes current, ageing and stale board data", () => {
