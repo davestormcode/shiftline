@@ -63,12 +63,28 @@ function DescriptionField({ value = "", count = 1 }: { value?: string; count?: n
 }
 
 function EstimateFields({ task }: { task?: TrialTask }) {
+  const savedHours = task?.hours ?? 1;
+  const wholeHours = Math.floor(savedHours);
+  const savedMinutes = (savedHours - wholeHours) * 60;
+  const legacyEstimate = !Number.isInteger(savedHours * 4);
+  const [minutes, setMinutes] = useState(legacyEstimate ? "saved" : String(savedMinutes));
   return (
-    <div className="tpm-estimates">
-      <label>Hours per person<input type="number" name="hours" min="0.25" max="48" step="any" required defaultValue={task?.hours ?? 1} /></label>
+    <div className="tpm-estimates tpm-estimate-fields">
+      <label>Hours per person<input type="number" name="hours" min={minutes === "0" ? 1 : 0} max={minutes === "0" ? 48 : 47} step="1" required defaultValue={wholeHours}
+        onChange={() => { if (minutes === "saved") setMinutes("0"); }} /></label>
+      <label>Minutes<select name="minutes" value={minutes} onChange={event => setMinutes(event.target.value)}>
+        {minutes === "saved" && <option value="saved">{savedMinutes.toLocaleString("en-GB", { maximumFractionDigits: 2 })} (saved)</option>}
+        {[0, 15, 30, 45].map(value => <option key={value} value={value}>{String(value).padStart(2, "0")}</option>)}
+      </select></label>
       <label>People<input type="number" name="people" min="1" max="100" step="1" required defaultValue={task?.people ?? 1} /></label>
     </div>
   );
+}
+
+function estimatedHours(values: FormData, task?: TrialTask) {
+  // Preserve a saved estimate from an older editor unless the PM changes it.
+  if (values.get("minutes") === "saved" && task) return task.hours;
+  return Number(values.get("hours")) + Number(values.get("minutes")) / 60;
 }
 
 function JobEditor({ task, days, departments, busy, send, onClose, trackDrafts }: {
@@ -90,7 +106,7 @@ function JobEditor({ task, days, departments, busy, send, onClose, trackDrafts }
       type: "edit", id: task.id, title, day: String(values.get("day")),
       department: String(values.get("department")),
       ...(details !== (task.details ?? "").replace(/\r\n?/g, "\n") && { details }),
-      location: String(values.get("location")).trim(), hours: Number(values.get("hours")),
+      location: String(values.get("location")).trim(), hours: estimatedHours(values, task),
       people: Number(values.get("people")), waiting: values.has("waiting"),
     })) onClose();
   }
@@ -132,7 +148,7 @@ function AddJobs({ day, label, departments, send, busy, trackDrafts }: { day: st
     if (await send({
       type: "add", day, titles: lines, details: details.value, location: String(values.get("location")).trim(),
       department: String(values.get("department")),
-      hours: Number(values.get("hours")), people: Number(values.get("people")),
+      hours: estimatedHours(values), people: Number(values.get("people")),
     })) {
       setReceipt(`${lines.length === 1 ? "1 job" : `${lines.length} jobs`} added to ${label}.`);
       details.value = "";

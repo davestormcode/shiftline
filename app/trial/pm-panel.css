@@ -95,6 +95,7 @@
 .trial-pm .tpm-check { display: flex; gap: 8px; align-items: center; }
 .trial-pm .tpm-check input { width: 17px; height: 17px; min-height: 0; accent-color: #922026; }
 .trial-pm .tpm-estimates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.trial-pm .tpm-estimate-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
 .trial-pm .tpm-form-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .trial-pm .tpm-form-actions .tpm-remove { color: #922026; margin-left: auto; }
 .trial-pm .tpm-hint { font-weight: 450; color: var(--tpm-muted); justify-self: end; font-size: 12px; }
