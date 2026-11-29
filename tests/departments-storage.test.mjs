@@ -64,8 +64,12 @@ test('department storage is shared and revision-guarded in PostgreSQL', { skip: 
   await assert.rejects(changeLiveShift(a,oldConfirm,one.revision),/job has changed/);
   task=one.board.tasks.at(-1);
   one=await changeLiveShift(a,{...oldConfirm,taskVersion:task.version},one.revision);assert.equal(one.board.tasks.at(-1).done,true);
+  const completedAt=one.board.tasks.at(-1).completedAt;
+  assert.ok(Number.isFinite(Date.parse(completedAt)), 'The display receives the saved PostgreSQL completion time');
+  assert.equal((await changeLiveShift(a,{...oldConfirm,taskVersion:task.version},one.revision)).board.tasks.at(-1).completedAt,completedAt);
   const oldEditor={type:'edit',...one.board.tasks.at(-1),title:'Retain tag from older editor'};delete oldEditor.department;
   one=await changeLiveShift(a,oldEditor,one.revision);assert.equal(one.board.tasks.at(-1).department,'Sound');
+  assert.equal(one.board.tasks.at(-1).completedAt,completedAt,'Editing the task does not restart its display timer');
   one=await changeLiveShift(a,{...oldEditor,department:''},one.revision);assert.equal(one.board.tasks.at(-1).department,'Anyone');
   one=await changeLiveShift(a,{type:'remove',id:task.id},one.revision);assert.ok(one.board.departments.includes('Sound'));
   const saved=await sql`SELECT count(*)::int AS count FROM activity WHERE event_id=${a}`;assert.equal(saved[0].count,6);

@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import StormBrand from "../storm-brand";
 import DisplayTiming from "./display-timing";
+import StormPainter from "./storm-painter";
+import useDisplayJobs, { type DisplayJob } from "./use-display-jobs";
 import { progress, type TrialBoard } from "./model";
 import "./display-panel.css";
 
@@ -14,18 +16,22 @@ type DisplayProps = {
   departureAt: string | null;
 };
 
-type ListedJob = { task: TrialBoard["tasks"][number]; number: number };
+type ListedJob = DisplayJob;
 type Measurements = { available: number; heights: number[] };
 
-function JobRow({ job }: { job: ListedJob }) {
+function JobRow({ job, measuring = false }: { job: ListedJob; measuring?: boolean }) {
   const { task, number } = job;
   return (
-    <div className="giff-screen-row">
+    <div className="giff-screen-row" data-completion={job.phase}
+      data-painting={!measuring && job.paintStartedAt !== undefined || undefined}
+      style={!measuring ? { animationDelay: `${job.exitDelay}ms`, "--paint-delay": `${job.paintDelay}ms` } as CSSProperties : undefined}>
+      {task.done && <span className="giff-screen-green-paint" aria-hidden="true" />}
       <span className="giff-screen-number">{String(number).padStart(2, "0")}</span>
       <span className="giff-screen-job-name">{task.title}
         {task.location && <span className="giff-screen-location"> · {task.location}</span>}
       </span>
-      {task.waiting && <span className="giff-screen-wait">Waiting</span>}
+      {task.done ? <span className="giff-screen-done">✓ Done</span> : task.waiting && <span className="giff-screen-wait">Waiting</span>}
+      {!measuring && job.paintStartedAt !== undefined && <StormPainter key={job.paintStartedAt} />}
     </div>
   );
 }
@@ -141,7 +147,7 @@ function JobQueue({ jobs, orientation }: { jobs: ListedJob[]; orientation: Displ
           ))}
         </div>
         <div ref={measureRef} className="giff-screen-measure" aria-hidden="true">
-          {jobs.map((job) => <JobRow key={job.task.id} job={job} />)}
+          {jobs.map((job) => <JobRow key={job.task.id} job={job} measuring />)}
         </div>
       </div>
     </section>
@@ -152,6 +158,7 @@ export default function DisplayPanel({ board, orientation, crewUrl, departureAt 
   const jobs = useMemo(() => board.tasks.filter((task) => task.day === board.activeDay)
     .map((task, index) => ({ task, number: index + 1 })), [board.tasks, board.activeDay]);
   const outstanding = useMemo(() => jobs.filter(({ task }) => !task.done), [jobs]);
+  const displayJobs = useDisplayJobs(board);
   const waiting = outstanding.filter(({ task }) => task.waiting).length;
   const { done, total, percent } = progress(board, board.activeDay);
   const ready = total - done - waiting;
@@ -183,7 +190,7 @@ export default function DisplayPanel({ board, orientation, crewUrl, departureAt 
               <span>{Number(hoursLeft.toFixed(2))} crew-hours left</span>
             </div>
           </section>
-          {outstanding.length ? <JobQueue key={board.activeDay + orientation} jobs={outstanding} orientation={orientation} /> : <section className="giff-screen-idle">
+          {displayJobs.length ? <JobQueue key={board.activeDay + orientation} jobs={displayJobs} orientation={orientation} /> : <section className="giff-screen-idle">
             <h2>{total ? "Shift complete" : "No jobs planned for this shift"}</h2>
             {total > 0 && <p>All {total} jobs are complete.</p>}
           </section>}

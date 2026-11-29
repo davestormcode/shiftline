@@ -34,7 +34,7 @@ export async function readLiveShift(eventId: string): Promise<LiveShiftSnapshot>
         SELECT jsonb_agg(jsonb_build_object(
           'id', j.id, 'day', j.shift_day, 'title', j.title, 'location', j.location,
           'hours', j.hours, 'people', j.people, 'waiting', j.status = 'blocked',
-          'done', j.done OR j.status = 'done', 'completedBy', COALESCE(j.completed_by, ''), 'version', j.updated_at::text,
+          'done', j.done OR j.status = 'done', 'completedBy', COALESCE(j.completed_by, ''), 'completedAt', j.completed_at, 'version', j.updated_at::text,
           'details', j.details, 'department', COALESCE(d.name, 'Anyone'), 'priority', j.priority, 'assignee', j.assignee, 'blockedReason', j.blocked_reason
         ) ORDER BY j.sort_order, j.created_at, j.id)
         FROM jobs j LEFT JOIN departments d ON d.key = j.department_key WHERE j.event_id = e.id AND j.archived_at IS NULL

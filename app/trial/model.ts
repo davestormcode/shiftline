@@ -11,6 +11,7 @@ export type TrialTask = {
   waiting: boolean;
   done: boolean;
   completedBy: string;
+  completedAt?: string | null;
   version?: string;
   details?: string;
   department?: string;
@@ -142,11 +143,11 @@ export function applyAction(board: TrialBoard, action: TrialAction): TrialBoard 
     requireInput([...completedBy].every(char => char >= " " && char !== "\u007f"), "Enter your name on one line.");
     if (task.done) return board;
     if (action.taskVersion !== undefined && action.taskVersion !== (task.version ?? "")) throw new TaskChangedError();
-    updated = { ...task, done: true, completedBy };
+    updated = { ...task, done: true, completedBy, completedAt: new Date().toISOString() };
   } else {
     requireInput(action.type === "reopen", "Choose a valid action.");
     if (!task.done) return board;
-    updated = { ...task, done: false, completedBy: "", version: crypto.randomUUID() };
+    updated = { ...task, done: false, completedBy: "", completedAt: null, version: crypto.randomUUID() };
   }
   return { ...board, tasks: board.tasks.map(t => t.id === task.id ? updated : t) };
 }

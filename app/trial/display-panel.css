@@ -16,6 +16,7 @@
   width: min(100%, calc(100dvh * 16 / 9));
   aspect-ratio: 16 / 9;
   background: #181a1c;
+  overflow: hidden;
 }
 
 .giff-screen-frame[data-orientation="portrait"] {
@@ -137,6 +138,9 @@
   pointer-events: none;
 }
 .giff-screen-row {
+  position: relative;
+  isolation: isolate;
+  font-size: max(10px, calc(1.39cqw * var(--job-scale, 1)));
   display: flex;
   align-items: baseline;
   gap: max(2px, calc(0.72cqw * var(--job-scale, 1)));
@@ -180,7 +184,33 @@
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-columns { grid-template-columns: minmax(0, 1fr); }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-measure { width: 100%; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-row { gap: max(2px, calc(1.7cqw * var(--job-scale, 1))); padding: max(1px, calc(0.95cqw * var(--job-scale, 1))) 0; }
+.giff-screen-frame[data-orientation="portrait"] .giff-screen-row { font-size: max(10px, calc(3.05cqw * var(--job-scale, 1))); }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-number { font-size: max(10px, calc(2.4cqw * var(--job-scale, 1))); }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-row .giff-screen-number { min-width: 3.6cqw; }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-job-name { font-size: max(10px, calc(3.05cqw * var(--job-scale, 1))); }
 .giff-screen-frame[data-orientation="portrait"] .giff-screen-wait { font-size: max(10px, calc(2.2cqw * var(--job-scale, 1))); }
+
+.giff-screen-green-paint { position: absolute; inset: 0; z-index: -1; background: #216b42; transform-origin: left; pointer-events: none; }
+.giff-screen-row[data-completion="done"], .giff-screen-row[data-completion="leaving"] { border-color: #66ab80; }
+.giff-screen-row[data-completion="done"] :is(.giff-screen-number, .giff-screen-location),
+.giff-screen-row[data-completion="leaving"] :is(.giff-screen-number, .giff-screen-location) { color: #d8f3e2; }
+.giff-screen-done { flex: none; padding-right: 0.4em; font-size: max(10px, 0.8em); font-weight: 750; color: #d8ffe5; white-space: nowrap; }
+.giff-screen-row[data-painting] { z-index: 2; }
+.giff-screen-row[data-painting] .giff-screen-green-paint { animation: giff-roll-green 4s linear both; animation-delay: var(--paint-delay, 0ms); }
+.giff-painter { position: absolute; z-index: 3; bottom: -0.12em; left: 0; width: max(48px, 2.88em); height: max(40px, 2.4em); pointer-events: none; transform: translateX(-92%); animation: giff-painter-cross 4s linear both; animation-delay: var(--paint-delay, 0ms); }
+.giff-painter svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.giff-painter-leg { transform-box: view-box; transform-origin: 44px 63px; animation: giff-painter-step 0.35s ease-in-out infinite alternate; }
+.giff-painter-leg-back { animation-direction: alternate-reverse; }
+.giff-painter-roller { animation: giff-roller-turn 0.25s linear infinite alternate; }
+.giff-screen-row[data-completion="leaving"] { z-index: 2; animation: giff-completed-fly 900ms ease-in both; }
+.giff-screen-measure .giff-screen-row { animation: none; }
+@keyframes giff-roll-green { 0%, 10% { transform: scaleX(0); } 90%, 100% { transform: scaleX(1); } }
+@keyframes giff-painter-cross { 0% { left: -8%; opacity: 0; } 10% { left: 0; opacity: 1; } 90% { left: 100%; opacity: 1; } 100% { left: 112%; opacity: 0; } }
+@keyframes giff-painter-step { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes giff-roller-turn { from { opacity: 0.25; } to { opacity: 0.85; } }
+@keyframes giff-completed-fly { 0% { transform: translateX(0) rotate(0); opacity: 1; } 100% { transform: translateX(110cqw) rotate(-4deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .giff-painter { display: none; }
+  .giff-screen-row[data-painting] .giff-screen-green-paint { animation: none; }
+  .giff-screen-row[data-completion="leaving"] { animation: none; opacity: 0; }
+}
