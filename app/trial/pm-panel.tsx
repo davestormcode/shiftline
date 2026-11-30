@@ -219,6 +219,7 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
   const [dragging, setDragging] = useState("");
   const [dropTarget, setDropTarget] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  const [moveReceipt, setMoveReceipt] = useState("");
   const [dayLabel, setDayLabel] = useState("");
   const [error, setError] = useState("");
   const dayFormId = useId();
@@ -236,6 +237,7 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
   const day = board.days.find(item => item.id === selectedDayId) ?? liveDay ?? board.days[0];
   if (!day) return null;
   const tasks = board.tasks.filter(task => task.day === day.id);
+  const nextDay = board.days[board.days.findIndex(item => item.id === day.id) + 1];
   const departments = departmentOptions([...(board.departments ?? []), ...board.tasks.map(task => task.department)]);
   const isLive = day.id === board.activeDay;
   const summary = progress(board, day.id);
@@ -246,6 +248,16 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
     ids.splice(from, 1);
     ids.splice(target, 0, id);
     if (await save({ type: "reorder", day: day.id, ids })) setAnnouncement(`${tasks[from].title} moved to position ${target + 1}.`);
+  }
+  async function moveToNextShift(task: TrialTask) {
+    if (busy || task.done || !nextDay || editing === task.id) return;
+    setMoveReceipt("");
+    const result = await save({ type: "moveToNextShift", id: task.id });
+    if (result) {
+      const movedTask = result.tasks.find(item => item.id === task.id);
+      const destination = result.days.find(item => item.id === movedTask?.day);
+      setMoveReceipt(`“${task.title}” moved to ${destination?.label ?? nextDay.label}.`);
+    }
   }
   function openDayForm(mode: "add" | "rename", trigger: HTMLButtonElement) {
     setError("");
@@ -292,7 +304,7 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
           onSave={value => send({ type: "setReadyBy", readyBy: value })} />}
         <div className="tpm-daybar">
           <label>Plan day
-            <select aria-label="Plan day" value={day.id} onChange={e => { setSelectedDayId(e.target.value); setDayForm(null); setEditing(""); setAnnouncement(""); setError(""); }} disabled={busy}>
+            <select aria-label="Plan day" value={day.id} onChange={e => { setSelectedDayId(e.target.value); setDayForm(null); setEditing(""); setAnnouncement(""); setMoveReceipt(""); setError(""); }} disabled={busy}>
               {board.days.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select>
           </label>
@@ -317,6 +329,8 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
               <a className="tpm-add-shortcut" href="#tpm-add-jobs">+ Add jobs</a>
             </div>
             {tasks.length > 0 && <progress className="tpm-progress" value={summary.percent} max={100} aria-label={`Planned work complete for ${day.label}`} />}
+            {moveReceipt && <p className="tpm-move-receipt" role="status">{moveReceipt}</p>}
+            {!nextDay && tasks.some(task => !task.done) && <p className="tpm-next-shift-hint">Add another day to move jobs to the next shift.</p>}
             {!tasks.length && <p className="tpm-empty">Add the first job for {day.label}.</p>}
             <ol className="tpm-jobs">
               {tasks.map((task, i) => (
@@ -333,6 +347,11 @@ export default function PmPanel({ board, send, busy, links, eventInfo, readyBy, 
                       <small>{[task.location, `${task.hours}h × ${task.people} ${task.people === 1 ? "person" : "people"}`].filter(Boolean).join(" · ")}
                       {task.done && <span className="tpm-done"> · Done{task.completedBy ? ` by ${task.completedBy}` : ""}</span>}
                       {!task.done && task.waiting && <span className="tpm-held"> · On hold</span>}</small>
+                      {!task.done && <button type="button" className="tpm-next-shift" disabled={busy || !nextDay || editing === task.id}
+                        aria-label={nextDay ? `Move ${task.title} to ${nextDay.label}` : `Move ${task.title} to next shift`}
+                        title={editing === task.id ? "Save or cancel your edits before moving this job" : nextDay ? `Move to ${nextDay.label}` : "Add another day first"}
+                        onClick={() => moveToNextShift(task)}>Move to next shift <span aria-hidden="true">→</span>
+                        {nextDay && <span className="tpm-next-shift-destination">{nextDay.label}</span>}</button>}
                       {task.done && <button type="button" className="tpm-undo" disabled={busy}
                         aria-label={`Undo completion for ${task.title}`}
                         onClick={async () => {

@@ -103,6 +103,17 @@ function jobChange(action: TrialAction, before: TrialBoard, after: TrialBoard) {
     query: sql`UPDATE jobs SET archived_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP ${target}`,
     kind: "task_archived", description: `Archived ${task.title}`,
   };
+  if (action.type === "moveToNextShift") {
+    const moved = after.tasks.find(item => item.id === task.id)!;
+    const previousDay = before.days.find(day => day.id === task.day)!;
+    const nextDay = after.days.find(day => day.id === moved.day)!;
+    return {
+      query: sql`UPDATE jobs SET shift_day = ${moved.day},
+        sort_order = (SELECT COALESCE(MAX(j.sort_order), -1) + 1 FROM jobs j WHERE j.event_id = jobs.event_id),
+        updated_at = CURRENT_TIMESTAMP ${target}`,
+      kind: "task_moved", description: `Moved ${task.title} from ${previousDay.label} to ${nextDay.label}`,
+    };
+  }
   if (action.type === "edit") {
     const updated = after.tasks.find(t => t.id === action.id)!;
     return {

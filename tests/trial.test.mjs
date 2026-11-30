@@ -28,6 +28,39 @@ test("PM reordering preserves other days and switching days unlocks only the sel
   assert.equal(applyAction(tuesday, { type: "complete", id: tuesday.tasks.at(-1).id, completedBy: "Kim" }).tasks.at(-1).done, true);
 });
 
+test("moving to the next shift preserves the job and appends it without changing the live shift", () => {
+  const board = exampleBoard(10);
+  const task = { ...board.tasks[1], details: "Keep this description", department: "Lighting", hours: 1.75,
+    assignee: "Alex", priority: "high", blockedReason: "Waiting for access", version: "before-move" };
+  board.tasks[1] = task;
+  const moved = applyAction(board, { type: "moveToNextShift", id: task.id });
+  const saved = moved.tasks.at(-1);
+  assert.equal(moved.tasks.length, board.tasks.length);
+  assert.equal(moved.activeDay, board.activeDay);
+  assert.equal(moved.days, board.days);
+  assert.equal(saved.day, board.days[1].id);
+  assert.notEqual(saved.version, task.version);
+  assert.deepEqual(saved, { ...task, day: board.days[1].id, version: saved.version });
+  assert.deepEqual(moved.tasks.slice(0, -1), board.tasks.filter(item => item.id !== task.id));
+  assert.equal(board.tasks[1], task, "The original board is not mutated");
+  assert.equal(progress(moved, board.activeDay).total, 9);
+  assert.equal(progress(moved, board.days[1].id).total, 6);
+});
+
+test("moving rejects completed jobs, unknown jobs and shifts without a following day", () => {
+  const board = exampleBoard(10);
+  const task = board.tasks[0];
+  assert.throws(() => applyAction(board, { type: "moveToNextShift", id: "missing" }), /Choose a job/);
+  assert.throws(() => applyAction(board, { type: "moveToNextShift", id: board.tasks.at(-1).id }), /Add another day/);
+  const done = applyAction(board, { type: "complete", id: task.id, completedBy: "Alex" });
+  assert.throws(() => applyAction(done, { type: "moveToNextShift", id: task.id }), /Completed jobs stay/);
+  const invalid = { ...board, tasks: [{ ...task, day: "missing" }] };
+  assert.throws(() => applyAction(invalid, { type: "moveToNextShift", id: task.id }), /Add another day/);
+  const moved = applyAction(board, { type: "moveToNextShift", id: task.id });
+  const live = applyAction(moved, { type: "activate", day: board.days[1].id });
+  assert.throws(() => applyAction(live, { type: "complete", id: task.id, completedBy: "Alex", taskVersion: task.version ?? "" }), /job has changed/);
+});
+
 test("a named completion is idempotent and a stale confirmation cannot undo a PM reopen", () => {
   const board = exampleBoard(10);
   const job = board.tasks[0];

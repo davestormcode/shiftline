@@ -73,4 +73,33 @@ test('department storage is shared and revision-guarded in PostgreSQL', { skip: 
   one=await changeLiveShift(a,{...oldEditor,department:''},one.revision);assert.equal(one.board.tasks.at(-1).department,'Anyone');
   one=await changeLiveShift(a,{type:'remove',id:task.id},one.revision);assert.ok(one.board.departments.includes('Sound'));
   const saved=await sql`SELECT count(*)::int AS count FROM activity WHERE event_id=${a}`;assert.equal(saved[0].count,6);
+
+  await t.test('moving a live job preserves its fields, order and activity with revision protection', async () => {
+    const eventId = randomUUID();
+    await sql`INSERT INTO events (id,name) VALUES (${eventId},'Shift move test')`;
+    let state = await readLiveShift(eventId);
+    state = await changeLiveShift(eventId, {type:'addDay',label:'Show morning'}, state.revision);
+    const nextDay = state.board.days.at(-1).id;
+    state = await changeLiveShift(eventId, {...add('Lighting',['First job','Job to move']),details:'Keep this description',hours:1.75}, state.revision);
+    state = await changeLiveShift(eventId, {...add('Sound',['Existing next-shift job']),day:nextDay}, state.revision);
+    const id = state.board.tasks.find(task => task.title === 'Job to move').id;
+    await sql`UPDATE jobs SET status='blocked', blocked_reason='Waiting for access', priority='high', assignee='Alex' WHERE id=${id}`;
+    state = await readLiveShift(eventId);
+    const before = state.board.tasks.find(task => task.id === id);
+    const action = {type:'moveToNextShift',id};
+    const moved = await changeLiveShift(eventId, action, state.revision, 'Test PM');
+    const after = moved.board.tasks.at(-1);
+    assert.deepEqual(after, {...before,day:nextDay,version:after.version});
+    assert.notEqual(after.version,before.version);
+    assert.equal(moved.board.activeDay,state.board.activeDay);
+    assert.deepEqual(moved.board.tasks.slice(0,-1),state.board.tasks.filter(task=>task.id!==id));
+    assert.equal(moved.revision,state.revision+1);
+    await assert.rejects(changeLiveShift(eventId,action,state.revision),/Someone updated/);
+    await assert.rejects(changeLiveShift(eventId,action,moved.revision),/Add another day/);
+    assert.equal((await readLiveShift(eventId)).revision,moved.revision);
+    const entries = await sql`SELECT action, actor, description FROM activity WHERE event_id=${eventId} AND action='task_moved'`;
+    assert.equal(entries.length,1);
+    assert.equal(entries[0].actor,'Test PM');
+    assert.match(entries[0].description,/Job to move.*Show morning/);
+  });
 });

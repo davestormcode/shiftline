@@ -89,6 +89,11 @@
 .trial-pm .tpm-row-actions .tpm-edit { font-size: 12px; margin-left: 3px; }
 .trial-pm .tpm-done, .trial-pm .tpm-receipt { color: #17653b; }
 .trial-pm .tpm-undo { margin-top: 4px; padding-inline: 8px; font-size: 12px; }
+.trial-pm .tpm-next-shift { margin-top: 7px; max-width: 100%; min-height: 40px; flex-wrap: wrap; justify-content: flex-start; padding: 6px 8px; font-size: 12px; text-align: left; }
+.trial-pm .tpm-next-shift-destination { flex-basis: 100%; font-weight: 450; color: var(--tpm-muted); }
+.trial-pm .tpm-move-receipt, .trial-pm .tpm-next-shift-hint { padding: 10px 20px; font-size: 13px; }
+.trial-pm .tpm-move-receipt { color: #17653b; background: #eef7f0; }
+.trial-pm .tpm-next-shift-hint { color: var(--tpm-muted); }
 .trial-pm .tpm-held { color: #88570b; }
 .trial-pm .tpm-editor { border-top: 1px solid var(--tpm-line); padding: 16px 20px; background: #f5f6f6; }
 .trial-pm fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }

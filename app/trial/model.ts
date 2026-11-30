@@ -34,6 +34,7 @@ export type TrialAction =
   | ({ type: "add"; titles: string[] } & JobFields)
   | ({ type: "edit"; id: string; title: string; waiting: boolean } & JobFields)
   | { type: "reorder"; day: string; ids: string[] }
+  | { type: "moveToNextShift"; id: string }
   | { type: "activate"; day: string }
   | { type: "addDay"; label: string }
   | { type: "renameDay"; day: string; label: string }
@@ -136,6 +137,14 @@ export function applyAction(board: TrialBoard, action: TrialAction): TrialBoard 
   const task = "id" in action && board.tasks.find(t => t.id === action.id);
   requireInput(task, "Choose a job on this board.");
   if (action.type === "remove") return { ...board, tasks: board.tasks.filter(t => t.id !== task.id) };
+  if (action.type === "moveToNextShift") {
+    requireInput(!task.done, "Completed jobs stay on their original shift. Undo completion before moving this job.");
+    const dayIndex = board.days.findIndex(day => day.id === task.day);
+    const nextDay = dayIndex >= 0 ? board.days[dayIndex + 1] : undefined;
+    requireInput(nextDay, "Add another day or shift before moving this job.");
+    return { ...board, tasks: [...board.tasks.filter(item => item.id !== task.id),
+      { ...task, day: nextDay.id, version: crypto.randomUUID() }] };
+  }
   let updated: TrialTask;
   if (action.type === "complete") {
     requireInput(task.day === board.activeDay && !task.waiting, "This job is not available on the live shift.");

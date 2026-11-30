@@ -23,7 +23,7 @@ export async function PATCH(request: Request, { params }: Context) {
     if (!session) return expired();
     const body = await request.json().catch(() => null);
     // Crew completion has its own event link. A planning grant covers only this event's PM controls.
-    if (!["add", "edit", "remove", "reorder", "reopen", "addDay", "renameDay", "activate", "setReadyBy"].includes(body?.action?.type)) {
+    if (!["add", "edit", "remove", "reorder", "moveToNextShift", "reopen", "addDay", "renameDay", "activate", "setReadyBy"].includes(body?.action?.type)) {
       return reply({ error: "Choose an available planning action." }, 400);
     }
     return reply(await changeLiveShift(id, body.action, body.revision, session.actor));
